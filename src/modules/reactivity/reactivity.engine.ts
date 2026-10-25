@@ -1,7 +1,11 @@
-export class ReactivityEngine {
-  private snapshot: unknown;
+import type { Block } from "../editor/api/types";
+import { detectStaleBlocks, indexSnapshot } from "./engine/classify-reactive-blocks";
 
-  constructor(initialSnapshot: unknown) {
-    this.snapshot = initialSnapshot;
+export class ReactivityEngine {
+  processDocument(blocks: Block[]) {
+    const { reactiveBlocks, blocksById } = indexSnapshot(blocks);
+    const { jobs, lostBlocks } = detectStaleBlocks(reactiveBlocks, blocksById);
+
+    return { jobs, lost: lostBlocks };
   }
 }
