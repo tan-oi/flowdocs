@@ -19,6 +19,7 @@ import type { ChartType } from "@/src/modules/charts/spec";
 
 export type SlashItem = {
   title: string;
+  description: string;
   group: "Basic" | "Reactive" | "Data";
   icon: LucideIcon;
   keywords: string[];
@@ -28,9 +29,11 @@ export type SlashItem = {
 const chartItem = (
   title: string,
   type: ChartType,
-  icon: LucideIcon
+  icon: LucideIcon,
+  description: string
 ): SlashItem => ({
   title,
+  description,
   group: "Data",
   icon,
   keywords: ["chart", "graph", type],
@@ -49,6 +52,7 @@ const chartItem = (
 export const slashItems: SlashItem[] = [
   {
     title: "Text",
+    description: "A plain paragraph",
     group: "Basic",
     icon: Pilcrow,
     keywords: ["paragraph", "plain"],
@@ -57,6 +61,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: "Heading 1",
+    description: "Start a new section",
     group: "Basic",
     icon: Heading1,
     keywords: ["h1", "title"],
@@ -65,6 +70,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: "Heading 2",
+    description: "A section inside it",
     group: "Basic",
     icon: Heading2,
     keywords: ["h2", "subtitle"],
@@ -73,6 +79,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: "Heading 3",
+    description: "A smaller subsection",
     group: "Basic",
     icon: Heading3,
     keywords: ["h3"],
@@ -81,6 +88,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: "Bullet list",
+    description: "Bulleted points",
     group: "Basic",
     icon: List,
     keywords: ["ul", "unordered"],
@@ -89,6 +97,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: "Numbered list",
+    description: "Steps in order",
     group: "Basic",
     icon: ListOrdered,
     keywords: ["ol", "ordered"],
@@ -97,6 +106,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: "Quote",
+    description: "Set a passage apart",
     group: "Basic",
     icon: Quote,
     keywords: ["blockquote"],
@@ -105,6 +115,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: "Code",
+    description: "Monospaced, as written",
     group: "Basic",
     icon: Code,
     keywords: ["codeblock", "snippet"],
@@ -112,7 +123,7 @@ export const slashItems: SlashItem[] = [
       editor.chain().focus().deleteRange(range).setCodeBlock().run(),
   },
 
-  chartItem("Bar chart", "bar", ChartColumn),
-  chartItem("Line chart", "line", ChartSpline),
-  chartItem("Donut chart", "donut", Donut),
+  chartItem("Bar chart", "bar", ChartColumn, "Compare values side by side"),
+  chartItem("Line chart", "line", ChartSpline, "A trend over time"),
+  chartItem("Donut chart", "donut", Donut, "Parts of a whole"),
 ];

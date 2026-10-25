@@ -8,7 +8,9 @@ type MenuProps = SuggestionProps<SlashItem, SlashItem>;
 
 function matches(item: SlashItem, query: string) {
   const search = query.toLowerCase();
-  return [item.title, ...item.keywords].some((word) => word.toLowerCase().includes(search));
+  return [item.title, ...item.keywords].some((word) =>
+    word.toLowerCase().includes(search)
+  );
 }
 
 export const SlashCommand = Extension.create({
@@ -19,6 +21,7 @@ export const SlashCommand = Extension.create({
       Suggestion<SlashItem, SlashItem>({
         editor: this.editor,
         char: "/",
+        floatingUi: { strategy: "fixed" },
         items: ({ query }) => slashItems.filter((item) => matches(item, query)),
         command: ({ editor, range, props }) => props.run({ editor, range }),
         render: () => {
@@ -26,7 +29,11 @@ export const SlashCommand = Extension.create({
           let unmount: (() => void) | null = null;
           return {
             onStart: (props) => {
-              menu = new ReactRenderer(SlashMenu, { props, editor: props.editor, className: "z-50" });
+              menu = new ReactRenderer(SlashMenu, {
+                props,
+                editor: props.editor,
+                className: "fixed top-0 left-0 z-50",
+              });
               unmount = props.mount(menu.element);
             },
             onUpdate: (props) => menu?.updateProps(props),
