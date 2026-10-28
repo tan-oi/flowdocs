@@ -30,6 +30,7 @@
   --primary-foreground: oklch(0.16 0.002 55);
   --ring: oklch(0.74 0.165 52);
   --destructive: oklch(0.86 0.004 55);
+  --error: oklch(0.68 0.13 25);
   --orange-soft: oklch(0.74 0.165 52 / 0.14);
   --retry: oklch(0.74 0.004 55);
 
@@ -111,6 +112,7 @@
   --color-quiet: var(--quiet);
   --color-orange: var(--primary);
   --color-orange-soft: var(--orange-soft);
+  --color-error: var(--error);
   --color-retry: var(--retry);
 
   --radius-sm: 5px;
