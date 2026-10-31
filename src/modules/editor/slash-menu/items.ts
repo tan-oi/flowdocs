@@ -14,6 +14,7 @@ import {
   Minus,
   Pilcrow,
   Quote,
+  Sparkle,
   type LucideIcon,
 } from "lucide-react";
 import { sampleChartSpec } from "@/src/modules/charts/sample-spec";
@@ -22,7 +23,7 @@ import type { ChartType } from "@/src/modules/charts/spec";
 export type SlashItem = {
   title: string;
   description: string;
-  group: "Basic" | "Reactive" | "Data";
+  group: "Basic" | "AI" | "Data";
   icon: LucideIcon;
   keywords: string[];
   run: (ctx: { editor: Editor; range: Range }) => void;
@@ -54,9 +55,23 @@ const chartItem = (
 
 export const slashItems: SlashItem[] = [
   {
+    title: "Generate block",
+    description: "A paragraph(s) to get started",
+    group: "AI",
+    icon: Sparkle,
+    keywords: ["generate", "ai", "first"],
+    run: ({ editor, range }) =>
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertContent([{ type: "generate" }, { type: "paragraph" }])
+        .run(),
+  },
+  {
     title: "Reactive block",
     description: "A paragraph that keeps itself current",
-    group: "Reactive",
+    group: "AI",
     icon: Dot,
     keywords: ["live", "auto", "ai", "update"],
     run: ({ editor, range }) =>
@@ -70,7 +85,7 @@ export const slashItems: SlashItem[] = [
   {
     title: "Reactive chart",
     description: "A chart that keeps itself current",
-    group: "Reactive",
+    group: "AI",
     icon: ChartNoAxesColumnIncreasing,
     keywords: ["live", "auto", "ai", "chart", "graph"],
     run: ({ editor, range }) =>

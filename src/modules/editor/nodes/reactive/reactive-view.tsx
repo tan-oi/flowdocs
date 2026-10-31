@@ -5,7 +5,6 @@ import {
   type ReactNodeViewProps,
 } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
-import { Selection } from "@tiptap/pm/state";
 import { SaveDot } from "@/components/flow/save-dot";
 import { cn } from "@/lib/utils";
 import { useEditorApiContext } from "@/src/modules/editor/api/editor-api-context";
@@ -13,7 +12,7 @@ import type {
   Dependency,
   ReactiveFormat,
 } from "@/src/modules/editor/api/types";
-import { startReactive } from "@/src/modules/reactivity/start-reactive";
+import { startReactive } from "@/src/modules/agent/start";
 import {
   ReactiveIssueBar,
   ReactiveIssueHover,
@@ -21,7 +20,8 @@ import {
   type Issue,
 } from "./reactive-issue";
 import { ReactiveOutput } from "./reactive-output";
-import { ReactivePrompt } from "./reactive-prompt";
+import { BlockPrompt } from "../shared/block-prompt";
+import { moveCaret } from "../shared/move-caret";
 import { ReactiveTools } from "./reactive-tools";
 
 type State = "asking" | "waiting" | "done" | "failed" | "lost";
@@ -87,8 +87,11 @@ export function ReactiveView({
     switch (state) {
       case "asking":
         return (
-          <ReactivePrompt
+          <BlockPrompt
             autoFocus={editor.isFocused}
+            example="Summarize the key points above"
+            submitLabel="create"
+            ariaLabel="Instruction for this reactive block"
             onSubmit={acceptInput}
             onCancel={cancel}
           />
@@ -170,13 +173,13 @@ export function ReactiveView({
           running || state === "waiting"
             ? "working"
             : state === "failed" || state === "lost"
-            ? "failed"
-            : "here"
+              ? "failed"
+              : "here"
         }
         className={cn(
           "-left-7 opacity-30 transition-opacity group-hover:opacity-100",
           isChart && output ? "top-0.5" : "top-2",
-          (state !== "done" || running || selected) && "opacity-100"
+          (state !== "done" || running || selected) && "opacity-100",
         )}
       />
       {draw()}
@@ -216,15 +219,8 @@ function useLostSources(editor: Editor, dependencies: Dependency[]) {
         if (child.attrs.id) ids.add(child.attrs.id);
       });
       return dependencies.filter(
-        (dependency) => !dependency.external && !ids.has(dependency.sourceId)
+        (dependency) => !dependency.external && !ids.has(dependency.sourceId),
       );
     },
   });
-}
-
-// The caret leaves the block so typing carries on in the document.
-function moveCaret(editor: Editor, pos: number) {
-  const { state, view } = editor;
-  view.dispatch(state.tr.setSelection(Selection.near(state.doc.resolve(pos))));
-  view.focus();
 }

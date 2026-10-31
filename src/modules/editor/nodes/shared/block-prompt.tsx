@@ -2,19 +2,23 @@ import { useState, type KeyboardEvent, type SubmitEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-const EXAMPLE = "Summarize the key points above";
-
-type ReactivePromptProps = {
+type BlockPromptProps = {
   autoFocus: boolean;
+  example: string;
+  submitLabel: string;
+  ariaLabel: string;
   onSubmit: (prompt: string) => void;
   onCancel: (refocus: boolean) => void;
 };
 
-export function ReactivePrompt({
+export function BlockPrompt({
   autoFocus,
+  example,
+  submitLabel,
+  ariaLabel,
   onSubmit,
   onCancel,
-}: ReactivePromptProps) {
+}: BlockPromptProps) {
   const [draft, setDraft] = useState("");
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -28,7 +32,7 @@ export function ReactivePrompt({
       onCancel(true);
     } else if (event.key === "Tab" && !draft.trim()) {
       event.preventDefault();
-      setDraft(EXAMPLE);
+      setDraft(example);
     }
   };
 
@@ -44,17 +48,17 @@ export function ReactivePrompt({
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={handleKeyDown}
         onBlur={handleBlur}
-        placeholder={`Try: ${EXAMPLE.toLowerCase()}`}
-        aria-label="Instruction for this reactive block"
+        placeholder={`Try: ${example.toLowerCase()}`}
+        aria-label={ariaLabel}
         className="h-auto rounded-none border-0 border-b border-quiet/50 bg-transparent p-0 pb-1 text-[length:inherit] leading-[inherit] text-quiet transition-colors hover:border-quiet/70 focus:text-foreground focus-visible:border-quiet/80 focus-visible:ring-0 md:text-[length:inherit]"
       />
       <div
         className={cn(
           "mt-1.5 text-xs text-quiet transition-opacity",
-          draft && "opacity-0"
+          draft && "opacity-0",
         )}
       >
-        Tab to use the example · Enter to create · Esc to cancel
+        Tab to use the example · Enter to {submitLabel} · Esc to cancel
       </div>
     </form>
   );
