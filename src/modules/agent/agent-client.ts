@@ -1,0 +1,39 @@
+import type { Block, ReactiveFormat } from "../editor/api/types";
+import type { InsertResult, ReactiveResult } from "./server/agent";
+import axios from "axios";
+
+export async function askForBlocks(
+  prompt: string,
+  snapshot: Block[]
+): Promise<InsertResult> {
+  return callAgent<InsertResult>({
+    mode: "insert",
+    prompt,
+    snapshot,
+  });
+}
+
+export async function askForReactive(
+  prompt: string,
+  format: ReactiveFormat,
+  snapshot: Block[]
+): Promise<ReactiveResult> {
+  return callAgent<ReactiveResult>({
+    mode: "reactive",
+    prompt,
+    format,
+    snapshot,
+  });
+}
+
+async function callAgent<T>(body: object): Promise<T> {
+  try {
+    const { data } = await axios.post("/api/agent", body);
+    return data.data;
+  } catch (err) {
+    if (axios.isAxiosError(err) && err.response?.data?.error?.message) {
+      throw new Error(err.response.data.error.message);
+    }
+    throw new Error("Couldn't reach the agent. Check your connection.");
+  }
+}

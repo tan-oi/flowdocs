@@ -41,6 +41,5 @@ export function normalize(doc: Node): Block[] {
     }
     return true;
   });
-  console.log(blocks);
   return blocks;
 }
