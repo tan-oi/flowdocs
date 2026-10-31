@@ -8,7 +8,7 @@ const timeless = localFont({
   variable: "--font-timeless",
   src: [
     { path: "./fonts/TimelessSans-GroteskRegular.woff2", weight: "400" },
-    { path: "./fonts/TimelessSans-GroteskMedium.woff2", weight: "500" },
+    { path: "./fonts/TimelessSans-GroteskMedium.woff2", weight: "500 600" },
   ],
 });
 
@@ -28,7 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${timeless.variable} ${geistMono.variable} h-full`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col antialiased">
         <TooltipProvider>{children}</TooltipProvider>
       </body>
     </html>

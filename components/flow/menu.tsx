@@ -26,7 +26,7 @@ export function FlowMenuContent({
         "relative w-39 min-w-0 rounded-lg p-1 ring-0",
         "bg-popover shadow-popover",
         "data-open:animate-none data-closed:animate-none",
-        "[clip-path:circle(150%_at_var(--transform-origin))] transition-[clip-path,opacity] duration-[260ms,160ms] ease-[cubic-bezier(.4,0,.2,1)]",
+        "[clip-path:circle(150%_at_var(--transform-origin))] transition-[clip-path,opacity] duration-[260ms,160ms] ease-in-out",
         "data-starting-style:[clip-path:circle(0_at_var(--transform-origin))] data-starting-style:opacity-0",
         "data-ending-style:[clip-path:circle(0_at_var(--transform-origin))] data-ending-style:opacity-0 data-ending-style:duration-[180ms,120ms]",
         className
