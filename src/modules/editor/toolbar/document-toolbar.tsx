@@ -39,6 +39,10 @@ import {
   type ItemContext,
   type ToolbarItem,
 } from "./toolbar-items";
+
+type DialogItem = Extract<ToolbarItem, { type: "dialog" }>;
+type OpenDialog = (item: DialogItem, context: ItemContext) => void;
+
 const toolbarPosition: BubbleMenuProps["options"] = {
   placement: "top-start",
   offset: 10,
@@ -55,6 +59,10 @@ export function DocumentToolbar({
   api: EditorApi;
 }) {
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
+  const [dialog, setDialog] = useState<{
+    item: DialogItem;
+    context: ItemContext;
+  } | null>(null);
 
   const shouldShow = useCallback<NonNullable<BubbleMenuProps["shouldShow"]>>(
     ({ view, element }) =>
@@ -68,33 +76,43 @@ export function DocumentToolbar({
   const items = target ? (toolbarItems[target.kind] as ToolbarItem[]) : [];
 
   return (
-    <BubbleMenu
-      editor={editor}
-      className="z-50"
-      updateDelay={0}
-      resizeDelay={0}
-      shouldShow={shouldShow}
-      options={toolbarPosition}
-    >
-      <TooltipProvider delay={400}>
-        <div
-          role="toolbar"
-          aria-label="Block toolbar"
-          className="flex items-center gap-1 rounded-lg bg-popover p-1 shadow-popover"
-        >
-          {target &&
-            items.map((item, i) => (
-              <Item
-                key={i}
-                item={item}
-                context={{ api, target }}
-                layer={layer}
-              />
-            ))}
-        </div>
-        <div ref={setLayer} />
-      </TooltipProvider>
-    </BubbleMenu>
+    <>
+      <BubbleMenu
+        editor={editor}
+        className="z-50"
+        updateDelay={0}
+        resizeDelay={0}
+        shouldShow={shouldShow}
+        options={toolbarPosition}
+      >
+        <TooltipProvider delay={400}>
+          <div
+            role="toolbar"
+            aria-label="Block toolbar"
+            className="flex items-center gap-1 rounded-lg bg-popover p-1 shadow-popover"
+          >
+            {target &&
+              items.map((item, i) => (
+                <Item
+                  key={i}
+                  item={item}
+                  context={{ api, target }}
+                  layer={layer}
+                  openDialog={(item, context) => setDialog({ item, context })}
+                />
+              ))}
+          </div>
+          <div ref={setLayer} />
+        </TooltipProvider>
+      </BubbleMenu>
+      {/* Outside BubbleMenu: the toolbar hides once focus moves into the dialog, and would take the dialog with it. */}
+      {dialog && (
+        <dialog.item.dialog
+          context={dialog.context}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -102,10 +120,12 @@ function Item({
   item,
   context,
   layer,
+  openDialog,
 }: {
   item: ToolbarItem;
   context: ItemContext;
   layer: HTMLElement | null;
+  openDialog: OpenDialog;
 }) {
   if (item.type === "separator") {
     return <Separator orientation="vertical" className="my-1" />;
@@ -127,14 +147,18 @@ function Item({
     );
   }
 
-  if (item.type === "button") {
+  if (item.type === "button" || item.type === "dialog") {
     return (
       <Hint label={item.label}>
         <Button
           variant="ghost"
           size="icon-sm"
           aria-label={item.label}
-          onClick={() => item.onClick(context)}
+          onClick={() =>
+            item.type === "button"
+              ? item.onClick(context)
+              : openDialog(item, context)
+          }
         >
           <item.icon />
         </Button>

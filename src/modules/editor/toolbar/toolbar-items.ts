@@ -10,11 +10,13 @@ import {
   RefreshCw,
   ScrollText,
   SlidersHorizontal,
+  Table2,
   TextQuote,
   Trash2,
   Underline,
   type LucideIcon,
 } from "lucide-react";
+import type { ComponentType } from "react";
 import { startReactive } from "@/src/modules/agent/start";
 import { ChartSpecSchema, type ChartSpec } from "@/src/modules/charts/spec";
 import type { EditorApi } from "@/src/modules/editor/api/editor-api";
@@ -23,6 +25,7 @@ import type {
   Mark,
   TextStyle,
 } from "@/src/modules/editor/api/types";
+import { ChartDataDialog } from "./chart-data-dialog";
 import type { ToolbarTarget } from "./get-target";
 
 type Target = NonNullable<ToolbarTarget>;
@@ -70,6 +73,13 @@ export type ToolbarItem<K extends TargetKind = TargetKind> =
       label: string;
       icon: LucideIcon;
       settings: Setting<K>[];
+    }
+  | {
+      type: "dialog";
+      label: string;
+      icon: LucideIcon;
+      // Rendered outside the floating toolbar, which hides as soon as focus moves into the dialog.
+      dialog: ComponentType<{ context: ItemContext<K>; onClose: () => void }>;
     }
   | {
       type: "info";
@@ -180,6 +190,12 @@ export const toolbarItems: { [K in TargetKind]: ToolbarItem<K>[] } = {
           ...spec,
           type: id as ChartSpec["type"],
         })),
+    },
+    {
+      type: "dialog",
+      label: "Edit data",
+      icon: Table2,
+      dialog: ChartDataDialog,
     },
     {
       type: "settings",

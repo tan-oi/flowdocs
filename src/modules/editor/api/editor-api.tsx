@@ -58,6 +58,11 @@ export class EditorApi {
     return { id: node.attrs.id, type: node.type.name, attrs: { ...node.attrs } };
   }
 
+  getBlockAttrs(id: string): Record<string, unknown> | null {
+    const found = this.#findBlock(id);
+    return found ? { ...found.node.attrs } : null;
+  }
+
   hasTextSelection(): boolean {
     const { selection } = this.#editor.state;
     return !selection.empty && !(selection instanceof NodeSelection);

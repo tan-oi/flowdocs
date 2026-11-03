@@ -23,6 +23,7 @@
     "@next/env": "^16.3.5",
     "@noble/hashes": "2.4.0",
     "@number-flow/react": "^0.6.2",
+    "@tanstack/react-table": "^9.3.1",
     "@tiptap/core": "^3.31.3",
     "@tiptap/extension-unique-id": "3.31.3",
     "@tiptap/pm": "^3.31.3",
