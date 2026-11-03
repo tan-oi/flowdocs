@@ -17,6 +17,7 @@ export default function DocumentEditor({ repo }: { repo: DocumentRepository }) {
   return (
     <EditorApiProvider value={api}>
       <api.Content />
+      <api.Toolbar />
     </EditorApiProvider>
   );
 }

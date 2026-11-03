@@ -34,3 +34,13 @@ export type NewBlock = {
   attrs?: Record<string, unknown>;
   text?: string;
 };
+
+export type Mark = "bold" | "italic" | "underline";
+
+export type TextStyle = "paragraph" | "heading" | "subheading" | "quote";
+
+export type SelectedBlock = {
+  id: string;
+  type: string;
+  attrs: Record<string, unknown>;
+};

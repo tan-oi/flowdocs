@@ -2,13 +2,17 @@ import type { Editor } from "@tiptap/core";
 import { EditorContent } from "@tiptap/react";
 import type { Node } from "@tiptap/pm/model";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
+import { DocumentToolbar } from "../toolbar/document-toolbar";
 import { normalize } from "./normalize";
 import type {
   Block,
   Dependency,
+  Mark,
   NewBlock,
   ReactiveFormat,
+  SelectedBlock,
   Source,
+  TextStyle,
 } from "./types";
 
 export class EditorApi {
@@ -19,6 +23,8 @@ export class EditorApi {
   }
 
   Content = () => <EditorContent editor={this.#editor} />;
+
+  Toolbar = () => <DocumentToolbar editor={this.#editor} api={this} />;
 
   getSnapshot(): Block[] {
     return normalize(this.#editor.state.doc);
@@ -42,6 +48,64 @@ export class EditorApi {
       if (id) return id;
     }
     return null;
+  }
+
+  // A clicked block (chart, reactive...), as opposed to text inside one.
+  getSelectedBlock(): SelectedBlock | null {
+    const { selection } = this.#editor.state;
+    if (!(selection instanceof NodeSelection)) return null;
+    const { node } = selection;
+    return { id: node.attrs.id, type: node.type.name, attrs: { ...node.attrs } };
+  }
+
+  hasTextSelection(): boolean {
+    const { selection } = this.#editor.state;
+    return !selection.empty && !(selection instanceof NodeSelection);
+  }
+
+  isMarkActive(mark: Mark): boolean {
+    return this.#editor.isActive(mark);
+  }
+
+  toggleMark(mark: Mark) {
+    this.#editor.chain().focus().toggleMark(mark).run();
+  }
+
+  getTextStyle(): TextStyle {
+    if (this.#editor.isActive("blockquote")) return "quote";
+    if (this.#editor.isActive("heading", { level: 2 })) return "heading";
+    if (this.#editor.isActive("heading", { level: 3 })) return "subheading";
+    return "paragraph";
+  }
+
+  setTextStyle(style: TextStyle) {
+    const chain = this.#editor.chain().focus().clearNodes();
+    if (style === "heading") chain.setHeading({ level: 2 });
+    if (style === "subheading") chain.setHeading({ level: 3 });
+    if (style === "quote") chain.toggleBlockquote();
+    chain.run();
+  }
+
+  setBlockAttrs(id: string, attrs: Record<string, unknown>): boolean {
+    const found = this.#findBlock(id);
+    if (!found) return false;
+    const tr = this.#editor.state.tr.setNodeMarkup(found.pos, undefined, {
+      ...found.node.attrs,
+      ...attrs
+    });
+    this.#dispatch(tr);
+    return true;
+  }
+
+  deleteBlock(id: string): boolean {
+    const found = this.#findBlock(id);
+    if (!found) return false;
+    const tr = this.#editor.state.tr.delete(
+      found.pos,
+      found.pos + found.node.nodeSize
+    );
+    this.#dispatch(tr);
+    return true;
   }
 
   insertBlock(afterId: string | null, block: NewBlock): string | null {
