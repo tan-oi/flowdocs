@@ -1,5 +1,9 @@
 import type { Block, ReactiveFormat } from "../editor/api/types";
-import type { InsertResult, ReactiveResult } from "./server/agent";
+import type {
+  InsertResult,
+  ReactiveResult,
+  RefreshResult,
+} from "./server/agent";
 import axios from "axios";
 
 export async function askForBlocks(
@@ -23,6 +27,21 @@ export async function askForReactive(
     prompt,
     format,
     snapshot,
+  });
+}
+
+export async function askForRefresh(
+  prompt: string,
+  format: ReactiveFormat,
+  sources: Block[],
+  previousOutput: string
+): Promise<RefreshResult> {
+  return callAgent<RefreshResult>({
+    mode: "refresh",
+    prompt,
+    format,
+    snapshot: sources,
+    previousOutput,
   });
 }
 

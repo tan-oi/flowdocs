@@ -10,7 +10,7 @@ const insertSchema = z.object({
       z.object({
         type: z.enum(["heading", "paragraph"]),
         text: z.string(),
-      }),
+      })
     )
     .min(1)
     .max(5),
@@ -44,13 +44,17 @@ const agent = new Agent({
   model: "openrouter/deepseek/deepseek-v4.1-flash",
 });
 
+const refreshTextSchema = reactiveTextSchema.omit({ sourceIds: true });
+const refreshChartSchema = reactiveChartSchema.omit({ sourceIds: true });
+
 export type InsertResult = z.infer<typeof insertSchema>;
 export type ReactiveResult = { output: string; sourceIds: string[] };
+export type RefreshResult = { output: string };
 
 async function ask<T extends z.ZodType>(
   message: string,
   schema: T,
-  effort: "low" | "medium" = "low",
+  effort: "low" | "medium" = "low"
 ): Promise<z.infer<T>> {
   const result = await agent.generate(message, {
     structuredOutput: { schema },
@@ -61,7 +65,7 @@ async function ask<T extends z.ZodType>(
 
 export async function writeBlocks(
   prompt: string,
-  snapshot: DocBlock[],
+  snapshot: DocBlock[]
 ): Promise<InsertResult> {
   const { doc } = aliasDoc(snapshot);
   return ask(`Request: ${prompt}\n\nDocument:\n${doc}`, insertSchema);
@@ -70,7 +74,7 @@ export async function writeBlocks(
 export async function writeReactive(
   prompt: string,
   format: ReactiveFormat,
-  snapshot: DocBlock[],
+  snapshot: DocBlock[]
 ): Promise<ReactiveResult> {
   const { doc, toId } = aliasDoc(snapshot);
   const message =
@@ -90,8 +94,40 @@ export async function writeReactive(
   const { chart, sourceIds } = await ask(
     message,
     reactiveChartSchema,
-    "medium",
+    "medium"
   );
+  return { output: toChartOutput(chart), sourceIds: toIds(sourceIds) };
+}
+
+export async function refreshReactive(
+  prompt: string,
+  format: ReactiveFormat,
+  sources: DocBlock[],
+  previousOutput: string
+): Promise<RefreshResult> {
+  const { doc } = aliasDoc(sources);
+  const message =
+    `Instruction for a block that keeps itself up to date: ${prompt}\n\n` +
+    `Its sources, as they are now:\n${doc}\n\n` +
+    `What the block said before, written from older versions of those sources:\n${describePrevious(
+      format,
+      previousOutput
+    )}\n\n` +
+    `Update it so it matches the sources now. Keep the same form, length and tone, and change only what the new sources require.`;
+
+  if (format === "text") {
+    const { output } = await ask(message, refreshTextSchema);
+    if (!output.trim()) throw new Error("The agent returned no text");
+    return { output };
+  }
+
+  const { chart } = await ask(message, refreshChartSchema, "medium");
+  return { output: toChartOutput(chart) };
+}
+
+type AgentChart = z.infer<typeof reactiveChartSchema>["chart"];
+
+function toChartOutput(chart: AgentChart): string {
   const spec = ChartSpecSchema.safeParse({
     version: 1,
     type: chart.type,
@@ -106,5 +142,27 @@ export async function writeReactive(
     })),
   });
   if (!spec.success) throw new Error("The agent returned an invalid chart");
-  return { output: JSON.stringify(spec.data), sourceIds: toIds(sourceIds) };
+  return JSON.stringify(spec.data);
+}
+
+function describePrevious(format: ReactiveFormat, output: string): string {
+  if (format === "text") return output || "(nothing yet)";
+  const spec = ChartSpecSchema.safeParse(
+    (() => {
+      try {
+        return JSON.parse(output);
+      } catch {
+        return null;
+      }
+    })()
+  );
+  if (!spec.success) return "(nothing yet)";
+  return JSON.stringify({
+    type: spec.data.type,
+    series: spec.data.series.map((series) => series.label),
+    rows: spec.data.data.map((row) => ({
+      label: row.label,
+      values: row.values,
+    })),
+  });
 }

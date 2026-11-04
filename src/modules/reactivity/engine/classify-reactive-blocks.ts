@@ -8,7 +8,7 @@ type depInput = {
   hash: string;
 };
 
-type job = {
+export type job = {
   id: string;
   currentOutput: string;
   prompt: string;

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { writeBlocks, writeReactive } from "@/src/modules/agent/server/agent";
+import {
+  refreshReactive,
+  writeBlocks,
+  writeReactive,
+} from "@/src/modules/agent/server/agent";
 
 const prompt = z.string().trim().min(1, "Prompt cannot be empty");
 const snapshot = z.array(
@@ -17,6 +21,13 @@ const agentRequest = z.discriminatedUnion("mode", [
     prompt,
     format: z.enum(["text", "chart"]),
     snapshot,
+  }),
+  z.object({
+    mode: z.literal("refresh"),
+    prompt,
+    format: z.enum(["text", "chart"]),
+    snapshot,
+    previousOutput: z.string(),
   }),
 ]);
 
@@ -37,7 +48,14 @@ export async function POST(request: Request) {
     const data =
       body.mode === "insert"
         ? await writeBlocks(body.prompt, body.snapshot)
-        : await writeReactive(body.prompt, body.format, body.snapshot);
+        : body.mode === "reactive"
+          ? await writeReactive(body.prompt, body.format, body.snapshot)
+          : await refreshReactive(
+              body.prompt,
+              body.format,
+              body.snapshot,
+              body.previousOutput,
+            );
     return Response.json({ ok: true, data });
   } catch (err) {
     console.error(err);

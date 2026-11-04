@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { DocumentRepository } from "@/src/modules/documents/document-repository/document.repository";
 import { useEditorApi } from "@/src/modules/editor/api/use-editor-api";
 import { EditorApiProvider } from "@/src/modules/editor/api/editor-api-context";
+import { ReactivityEngine } from "@/src/modules/reactivity/reactivity.engine";
 
 export default function DocumentEditor({ repo }: { repo: DocumentRepository }) {
   useEffect(() => {
@@ -12,6 +13,15 @@ export default function DocumentEditor({ repo }: { repo: DocumentRepository }) {
   }, [repo]);
 
   const api = useEditorApi(repo);
+  const engine = useMemo(() => (api ? new ReactivityEngine(api) : null), [api]);
+
+  // Checks once on open (blocks may have gone stale before a reload), then after every save.
+  useEffect(() => {
+    if (!api || !engine) return;
+    engine.processDocument(api.getSnapshot());
+    return repo.onSaved(() => engine.processDocument(api.getSnapshot()));
+  }, [repo, api, engine]);
+
   if (!api) return null;
 
   return (

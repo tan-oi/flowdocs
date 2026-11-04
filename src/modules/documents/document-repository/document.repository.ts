@@ -37,6 +37,7 @@ export class DocumentRepository {
   private status: SaveStatus = "saved";
   lastUsedAt = Date.now();
   private listeners = new Set<() => void>();
+  private savedListeners = new Set<() => void>();
 
   constructor(data?: Document) {
     this.documentId = data?.id ?? null;
@@ -109,6 +110,12 @@ export class DocumentRepository {
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  };
+
+  // Runs after every save the server accepted.
+  onSaved = (listener: () => void): (() => void) => {
+    this.savedListeners.add(listener);
+    return () => this.savedListeners.delete(listener);
   };
 
   private notify() {
@@ -223,6 +230,7 @@ export class DocumentRepository {
       this._documentData.revision = result.data.revision;
       this.updatedAt = result.data.updatedAt;
       this._isDirty = this.editVersion !== editVersion;
+      this.savedListeners.forEach((listener) => listener());
       // Retain the acknowledged revision in case deletion fails and saving resumes.
       if (this.isDeleted || this.savingPaused) return;
     }
