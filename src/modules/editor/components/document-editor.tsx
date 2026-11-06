@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { DocumentRepository } from "@/src/modules/documents/document-repository/document.repository";
 import { useEditorApi } from "@/src/modules/editor/api/use-editor-api";
 import { EditorApiProvider } from "@/src/modules/editor/api/editor-api-context";
+import { BlockStatusProvider } from "@/src/modules/reactivity/block-status-context";
 import { ReactivityEngine } from "@/src/modules/reactivity/reactivity.engine";
 
 export default function DocumentEditor({ repo }: { repo: DocumentRepository }) {
@@ -22,12 +23,17 @@ export default function DocumentEditor({ repo }: { repo: DocumentRepository }) {
     return repo.onSaved(() => engine.processDocument(api.getSnapshot()));
   }, [repo, api, engine]);
 
-  if (!api) return null;
+  if (!api || !engine) return null;
 
   return (
     <EditorApiProvider value={api}>
-      <api.Content />
-      <api.Toolbar />
+      <BlockStatusProvider
+        subscribe={engine.subscribe}
+        statusOf={engine.statusOf}
+      >
+        <api.Content />
+        <api.Toolbar />
+      </BlockStatusProvider>
     </EditorApiProvider>
   );
 }

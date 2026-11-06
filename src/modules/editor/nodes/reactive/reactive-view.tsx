@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   NodeViewWrapper,
   useEditorState,
@@ -13,6 +13,7 @@ import type {
   ReactiveFormat,
 } from "@/src/modules/editor/api/types";
 import { startReactive } from "@/src/modules/agent/start";
+import { useBlockStatus } from "@/src/modules/reactivity/block-status-context";
 import {
   ReactiveIssueBar,
   ReactiveIssueHover,
@@ -43,12 +44,20 @@ export function ReactiveView({
 
   const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState(false);
+  const blockStatus = useBlockStatus();
+  const readStatus = () => blockStatus.statusOf(id);
+  const engineStatus = useSyncExternalStore(
+    blockStatus.subscribe,
+    readStatus,
+    readStatus,
+  );
+  const busy = running || engineStatus === "in-flight";
   const lostSources = useLostSources(editor, dependencies);
   const state = getState({
     prompt,
     output,
-    running,
-    failed,
+    running: busy,
+    failed: failed || engineStatus === "failed",
     lost: lostSources.length > 0,
   });
 
@@ -102,7 +111,7 @@ export function ReactiveView({
           <>
             <ReactiveTools
               selected={selected}
-              running={running}
+              running={busy}
               onDelete={deleteNode}
             />
             {greyPrompt}
@@ -115,7 +124,7 @@ export function ReactiveView({
           <>
             <ReactiveTools
               selected={selected}
-              running={running}
+              running={busy}
               onRegenerate={askAgent}
               onDelete={deleteNode}
             />
@@ -131,7 +140,7 @@ export function ReactiveView({
             : { kind: "failed", hasOutput: Boolean(output) };
         const issueProps = {
           issue,
-          busy: running,
+          busy,
           onRegenerate: askAgent,
           onDelete: deleteNode,
         };
@@ -170,7 +179,7 @@ export function ReactiveView({
     >
       <SaveDot
         state={
-          running || state === "waiting"
+          busy || state === "waiting"
             ? "working"
             : state === "failed" || state === "lost"
               ? "failed"
@@ -179,7 +188,7 @@ export function ReactiveView({
         className={cn(
           "-left-7 opacity-30 transition-opacity group-hover:opacity-100",
           isChart && output ? "top-0.5" : "top-2",
-          (state !== "done" || running || selected) && "opacity-100",
+          (state !== "done" || busy || selected) && "opacity-100",
         )}
       />
       {draw()}
