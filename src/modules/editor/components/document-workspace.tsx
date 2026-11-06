@@ -1,14 +1,10 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-} from "react";
+import { createContext, useCallback, useContext, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { DocumentRepository } from "@/src/modules/documents/document-repository/document.repository";
 import type { Document } from "@/src/modules/documents/document.types";
+import { getDocumentLocal } from "@/src/modules/documents/local/local-store";
 import ActiveDocument from "./active-document";
 import DocumentSidebar from "./sidebar/document-sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -33,9 +29,11 @@ export function DocumentWorkspace({
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      const pending = manager.getSnapshot().repositories.some(
-        (repository) => repository.getSnapshot() !== "saved"
-      );
+      const pending = manager
+        .getSnapshot()
+        .repositories.some(
+          (repository) => repository.getSnapshot() !== "saved"
+        );
       if (!pending) return;
       event.preventDefault();
       event.returnValue = "";
@@ -47,7 +45,8 @@ export function DocumentWorkspace({
   const openDocument = useCallback(
     (document?: Document, documentId?: string) => {
       const requestedId = documentId ?? document?.id ?? null;
-      if (requestedId && manager.isDocumentUnavailable(requestedId)) return false;
+      if (requestedId && manager.isDocumentUnavailable(requestedId))
+        return false;
       const current = manager.activeRepository;
       if (current && current.documentId === requestedId) return true;
 
@@ -87,7 +86,7 @@ export function DocumentWorkspace({
   );
 }
 
-export function DocumentRouteSync({ document }: { document?: Document }) {
+export function DocumentRouteSync() {
   const manager = useDocumentManager();
   const openDocument = useContext(DocumentRepositoryContext);
   const pathname = usePathname();
@@ -98,19 +97,30 @@ export function DocumentRouteSync({ document }: { document?: Document }) {
     if (!documentId) return;
     if (manager.isDocumentUnavailable(documentId)) {
       const next = manager.getSnapshot().recentDocuments[0];
-      router.replace(next ? `/document/${next.id}` : "/document/new", { scroll: false });
+      router.replace(next ? `/document/${next.id}` : "/document/new", {
+        scroll: false,
+      });
       return;
     }
 
     if (documentId === "new") {
       openDocument();
-    } else {
-      const opened = openDocument(
-        document?.id === documentId ? document : undefined,
-        documentId
-      );
-      if (!opened) router.replace(pathname, { scroll: false });
+      return;
     }
-  }, [openDocument, document, pathname, router, manager]);
+    if (openDocument(undefined, documentId)) return;
+
+    // Not open in this tab yet, so read it from IndexedDB.
+    let cancelled = false;
+    getDocumentLocal(documentId)
+      .then((document) => {
+        if (cancelled) return;
+        if (document && openDocument(document, documentId)) return;
+        router.replace("/document/new", { scroll: false });
+      })
+      .catch(console.error);
+    return () => {
+      cancelled = true;
+    };
+  }, [openDocument, pathname, router, manager]);
   return null;
 }

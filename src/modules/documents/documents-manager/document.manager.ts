@@ -1,5 +1,9 @@
 import type { DocumentRepository } from "@/src/modules/documents/document-repository/document.repository";
-import { deleteDocumentAction, renameDocumentAction } from "@/src/modules/documents/server/actions";
+import {
+  deleteDocumentLocal,
+  listDocumentsLocal,
+  renameDocumentLocal,
+} from "../local/local-store";
 
 export interface DocMeta {
   id: string;
@@ -12,6 +16,8 @@ export interface DocumentManagerSnapshot {
   activeDocumentId: string | null;
   activeRepository: DocumentRepository | null;
   repositories: readonly DocumentRepository[];
+  // False until the stored list has been read from IndexedDB.
+  loaded: boolean;
 }
 
 const CACHE_TTL_MS = 3 * 60_000;
@@ -24,28 +30,54 @@ export class DocumentManager {
   private deletedDocuments = new Set<string>();
   private pendingDeletes = new Map<
     string,
-    ReturnType<typeof deleteDocumentAction>
+    ReturnType<typeof deleteDocumentLocal>
   >();
   private _repositories = new Map<
     string,
     { repository: DocumentRepository; stopListening: () => void }
   >();
-  constructor(recentDocuments: DocMeta[]) {
-    this._metaData = [...recentDocuments];
+  private listRequested = false;
+  private listLoaded = false;
+  constructor() {
+    this._metaData = [];
     this.snapshot = {
-      recentDocuments: this._metaData.slice(0, 50),
-      activeDocumentId: this.activeDocumentId,
-      activeRepository: this._activeRepository,
+      recentDocuments: [],
+      activeDocumentId: null,
+      activeRepository: null,
       repositories: [],
+      loaded: false,
     };
   }
 
   getSnapshot = (): DocumentManagerSnapshot => this.snapshot;
 
+  // The first subscriber is always in the browser, so it's the earliest point IndexedDB can be read.
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
+    if (!this.listRequested) {
+      this.listRequested = true;
+      void this.loadList();
+    }
     return () => this.listeners.delete(listener);
   };
+
+  private async loadList() {
+    try {
+      const stored = await listDocumentsLocal(50);
+      // Documents opened or created while the list was loading stay on top.
+      const known = new Set(this._metaData.map((doc) => doc.id));
+      const rest = stored
+        .filter(
+          (doc) => !known.has(doc.id) && !this.isDocumentUnavailable(doc.id)
+        )
+        .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }));
+      this._metaData = [...this._metaData, ...rest];
+    } catch (error) {
+      console.error(error);
+    }
+    this.listLoaded = true;
+    this.emit();
+  }
 
   get activeDocumentId(): string | null {
     return this._activeRepository?.documentId ?? null;
@@ -98,7 +130,7 @@ export class DocumentManager {
 
   async renameDocument(title: string, documentId: string) {
     try {
-      const result = await renameDocumentAction(title, documentId);
+      const result = await renameDocumentLocal(title, documentId);
       if (!result.ok) return result;
       this._metaData = this._metaData.map((doc) =>
         doc.id === documentId ? { ...doc, ...result.data } : doc
@@ -138,7 +170,7 @@ export class DocumentManager {
 
   private async performDelete(documentId: string) {
     try {
-      const result = await deleteDocumentAction(documentId);
+      const result = await deleteDocumentLocal(documentId);
       if (!result.ok) return result;
       const repository = this.getRepositoryByDocumentId(documentId);
       repository?.markDeleted();
@@ -245,6 +277,7 @@ export class DocumentManager {
       repositories: Array.from(this._repositories.values()).map(
         (repo) => repo.repository
       ),
+      loaded: this.listLoaded,
     };
     this.listeners.forEach((listener) => listener());
   }

@@ -1,8 +1,6 @@
 import type { Document } from "@/src/modules/documents/document.types";
-import {
-  createDocumentAction,
-  saveDocumentAction,
-} from "@/src/modules/documents/server/actions";
+
+import { createDocumentLocal, saveDocumentLocal } from "../local/local-store";
 
 type SaveStatus =
   | "saved"
@@ -186,7 +184,7 @@ export class DocumentRepository {
     if (this.documentId === null) {
       this.setStatus("creating");
       try {
-        const document = await createDocumentAction();
+        const document = await createDocumentLocal();
         this.documentId = document.id;
         this.notify();
         this._documentData.revision = document.revision;
@@ -207,7 +205,7 @@ export class DocumentRepository {
 
       let result;
       try {
-        result = await saveDocumentAction(
+        result = await saveDocumentLocal(
           documentId,
           content,
           this._documentData.revision

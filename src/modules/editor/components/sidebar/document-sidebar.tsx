@@ -35,7 +35,7 @@ const footerText: Record<SaveStatus, string> = {
 };
 
 export default function DocumentSidebar() {
-  const { recentDocuments, activeRepository, repositories } =
+  const { recentDocuments, activeRepository, repositories, loaded } =
     useDocumentManagerSnapshot();
   const [visible, setVisible] = useState(PAGE);
   const [now] = useState(() => Date.now());
@@ -153,7 +153,7 @@ export default function DocumentSidebar() {
               Show more
             </Button>
           )}
-          {recentDocuments.length === 0 && !draft && (
+          {loaded && recentDocuments.length === 0 && !draft && (
             <p className="px-3 text-[13px] leading-5 text-quiet">
               Create a document to start writing.
             </p>

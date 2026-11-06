@@ -1,19 +1,22 @@
 "use client";
 
-import { createContext, useContext, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
-import { DocumentManager, type DocMeta } from "./document.manager";
+import { DocumentManager } from "./document.manager";
 
 const DocumentManagerContext = createContext<DocumentManager | null>(null);
 
 export function DocumentManagerProvider({
-  recentDocuments,
   children,
 }: {
-  recentDocuments: DocMeta[];
   children: React.ReactNode;
 }) {
-  const [manager] = useState(() => new DocumentManager(recentDocuments));
+  const [manager] = useState(() => new DocumentManager());
 
   return (
     <DocumentManagerContext.Provider value={manager}>
