@@ -31,6 +31,7 @@ const footerText: Record<SaveStatus, string> = {
   retrying: "Retrying",
   error: "Not saved",
   conflict: "Changed elsewhere. Not saved",
+  deleted: "Deleted elsewhere. Not saved",
   paused: "",
 };
 
@@ -53,7 +54,7 @@ export default function DocumentSidebar() {
   ];
   const marker = useActiveMarker(
     activeStatus,
-    order.indexOf(draft ? "draft" : activeId ?? "")
+    order.indexOf(draft ? "draft" : (activeId ?? "")),
   );
   const marks = <Marks {...marker} />;
 
@@ -129,19 +130,27 @@ export default function DocumentSidebar() {
                     <button
                       type="button"
                       aria-expanded={!folded[label]}
-                      onClick={() => setFolded((f) => ({ ...f, [label]: !f[label] }))}
+                      onClick={() =>
+                        setFolded((f) => ({ ...f, [label]: !f[label] }))
+                      }
                     />
                   }
                   className="mb-1.5 h-auto gap-1 px-3 text-[13px] leading-4 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:text-foreground focus-visible:ring-0 [&>svg]:size-3"
                 >
                   {label}
-                  <ChevronDown className={folded[label] ? "-rotate-90 transition-transform" : "transition-transform"} />
+                  <ChevronDown
+                    className={
+                      folded[label]
+                        ? "-rotate-90 transition-transform"
+                        : "transition-transform"
+                    }
+                  />
                 </SidebarGroupLabel>
                 <SidebarMenu className="gap-1">
                   {(folded[label] ? docs.filter(isCurrent) : docs).map(row)}
                 </SidebarMenu>
               </SidebarGroup>
-            )
+            ),
           )}
 
           {recentDocuments.length > visible && (

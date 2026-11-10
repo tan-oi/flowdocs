@@ -1,6 +1,9 @@
 import type { SaveResult } from "@/src/modules/documents/server/actions";
 import { localDb } from "./local-db";
 
+type LocalSaveResult =
+  SaveResult | { ok: false; error: { code: "not_found"; message: string } };
+
 export async function createDocumentLocal() {
   const now = new Date();
   const data = {
@@ -19,21 +22,28 @@ export async function createDocumentLocal() {
 export async function saveDocumentLocal(
   id: string,
   content: unknown,
-  versionId: number
-): Promise<SaveResult> {
+  versionId: number,
+): Promise<LocalSaveResult> {
   try {
     const saved = await localDb.transaction(
       "rw",
       localDb.documents,
       async () => {
         const document = await localDb.documents.get(id);
-        if (!document || document.revision !== versionId) return null;
+        if (!document) return "missing";
+        if (document.revision !== versionId) return null;
 
         const saved = { revision: versionId + 1, updatedAt: new Date() };
         await localDb.documents.update(id, { content, ...saved });
         return saved;
-      }
+      },
     );
+    if (saved === "missing") {
+      return {
+        ok: false,
+        error: { code: "not_found", message: "Document was deleted" },
+      };
+    }
     if (!saved) {
       return {
         ok: false,
@@ -107,11 +117,10 @@ export async function deleteDocumentLocal(id: string) {
   }
 }
 
-export async function listDocumentsLocal(limit: number) {
+export async function listDocumentsLocal() {
   const documents = await localDb.documents
     .orderBy("updatedAt")
     .reverse()
-    .limit(limit)
     .toArray();
 
   return documents;

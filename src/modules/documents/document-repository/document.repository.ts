@@ -10,6 +10,7 @@ type SaveStatus =
   | "error"
   | "retrying"
   | "conflict"
+  | "deleted"
   | "paused";
 export class DocumentRepository {
   private _documentData: Pick<Document, "content" | "revision">;
@@ -87,7 +88,7 @@ export class DocumentRepository {
 
     if (!this.saveInFlight && (this.documentId === null || this._isDirty)) {
       this.saveInFlight = Promise.resolve().then(() =>
-        this.savePendingChanges()
+        this.savePendingChanges(),
       );
     }
 
@@ -208,7 +209,7 @@ export class DocumentRepository {
         result = await saveDocumentLocal(
           documentId,
           content,
-          this._documentData.revision
+          this._documentData.revision,
         );
       } catch (error) {
         if (this.isDeleted || this.savingPaused) return;
@@ -219,8 +220,15 @@ export class DocumentRepository {
 
       if (!result.ok) {
         if (this.isDeleted || this.savingPaused) return;
-        if (result.error.code !== "conflict" && this.scheduleRetry()) return;
-        this.setStatus(result.error.code === "conflict" ? "conflict" : "error");
+        const code = result.error.code;
+        const status =
+          code === "conflict"
+            ? "conflict"
+            : code === "not_found"
+              ? "deleted"
+              : null;
+        if (!status && this.scheduleRetry()) return;
+        this.setStatus(status ?? "error");
         throw new Error(result.error.message || result.error.code);
       }
 

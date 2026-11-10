@@ -63,12 +63,12 @@ export class DocumentManager {
 
   private async loadList() {
     try {
-      const stored = await listDocumentsLocal(50);
+      const stored = await listDocumentsLocal();
       // Documents opened or created while the list was loading stay on top.
       const known = new Set(this._metaData.map((doc) => doc.id));
       const rest = stored
         .filter(
-          (doc) => !known.has(doc.id) && !this.isDocumentUnavailable(doc.id)
+          (doc) => !known.has(doc.id) && !this.isDocumentUnavailable(doc.id),
         )
         .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }));
       this._metaData = [...this._metaData, ...rest];
@@ -124,7 +124,7 @@ export class DocumentManager {
     const doc = this._metaData.find((d) => d.id === documentId);
     if (!doc || doc.updatedAt.getTime() === updatedAt.getTime()) return;
     this._metaData = this._metaData.map((d) =>
-      d.id === documentId ? { ...d, updatedAt } : d
+      d.id === documentId ? { ...d, updatedAt } : d,
     );
   }
 
@@ -133,7 +133,7 @@ export class DocumentManager {
       const result = await renameDocumentLocal(title, documentId);
       if (!result.ok) return result;
       this._metaData = this._metaData.map((doc) =>
-        doc.id === documentId ? { ...doc, ...result.data } : doc
+        doc.id === documentId ? { ...doc, ...result.data } : doc,
       );
       this.emit();
       return result;
@@ -271,11 +271,11 @@ export class DocumentManager {
 
   private emit() {
     this.snapshot = {
-      recentDocuments: this._metaData.slice(0, 50),
+      recentDocuments: this._metaData,
       activeDocumentId: this.activeDocumentId,
       activeRepository: this._activeRepository,
       repositories: Array.from(this._repositories.values()).map(
-        (repo) => repo.repository
+        (repo) => repo.repository,
       ),
       loaded: this.listLoaded,
     };

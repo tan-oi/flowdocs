@@ -69,7 +69,7 @@ export function specToTable(spec: ChartSpec): ChartTable {
           spec.series.map((series, index) => [
             series.id,
             row.values[index].toString(),
-          ])
+          ]),
         ),
       },
     })),
@@ -78,11 +78,19 @@ export function specToTable(spec: ChartSpec): ChartTable {
 
 export function tableToSpec(spec: ChartSpec, table: ChartTable) {
   const valueColumns = table.columns.filter(
-    (column) => column.id !== LABEL_COLUMN
+    (column) => column.id !== LABEL_COLUMN,
   );
   const filledRows = table.rows.filter((row) =>
-    Object.values(row.values).some((value) => value.trim() !== "")
+    Object.values(row.values).some((value) => value.trim() !== ""),
   );
+
+  const errors = filledRows.flatMap((row, index) => {
+    const name = (row.values[LABEL_COLUMN] ?? "").trim() || `Row ${index + 1}`;
+    return valueColumns
+      .filter((column) => Number.isNaN(toNumber(row.values[column.id])))
+      .map((column) => `${name}: ${column.label.trim()} needs a number`);
+  });
+  if (errors.length) return { success: false as const, errors };
 
   const series = valueColumns.map((column) => ({
     ...spec.series.find((old) => old.id === column.id),
@@ -110,5 +118,5 @@ export function tableToSpec(spec: ChartSpec, table: ChartTable) {
 
 function toNumber(text = ""): number {
   const cleaned = text.replace(/[$,%\s]/g, "");
-  return cleaned === "" ? 0 : Number(cleaned);
+  return cleaned === "" ? NaN : Number(cleaned);
 }

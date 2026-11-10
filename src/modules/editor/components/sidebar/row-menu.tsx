@@ -18,6 +18,12 @@ import { useDocumentManager } from "@/src/modules/documents/documents-manager/do
 import type { DocMeta } from "@/src/modules/documents/documents-manager/document.manager";
 import { useDocumentNavigation } from "@/src/modules/editor/components/use-document-navigation";
 
+const failureText: Partial<Record<SaveStatus, string>> = {
+  error: "Not saved",
+  conflict: "Changed elsewhere",
+  deleted: "Deleted elsewhere",
+};
+
 export function RowMenu({
   doc,
   status,
@@ -65,11 +71,11 @@ export function RowMenu({
         <Ellipsis />
       </DropdownMenuTrigger>
       <FlowMenuContent finalFocus={() => !renaming.current}>
-        {(status === "error" || status === "conflict") && (
+        {status && status in failureText && (
           <>
             <div className="flex h-6.5 items-center gap-2 px-2.5 text-[12px] text-foreground">
               <SaveDot state="failed" className="static -ml-0.5 scale-[.85]" />
-              {status === "conflict" ? "Changed elsewhere" : "Not saved"}
+              {failureText[status]}
             </div>
             {status === "error" && (
               <FlowMenuItem
@@ -110,10 +116,10 @@ export function RowMenu({
           {deleting
             ? "Deleting"
             : deleteFailed
-            ? "Could not delete. Try again"
-            : confirming
-            ? "Delete for good"
-            : "Delete"}
+              ? "Could not delete. Try again"
+              : confirming
+                ? "Delete for good"
+                : "Delete"}
         </FlowMenuItem>
       </FlowMenuContent>
     </DropdownMenu>

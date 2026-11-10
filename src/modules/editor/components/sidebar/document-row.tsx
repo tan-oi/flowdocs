@@ -37,6 +37,11 @@ export function DocumentRow({
     if (!current) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "F2") return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("input, textarea, [role='dialog']")
+      )
+        return;
       event.preventDefault();
       setRenaming(true);
     };
