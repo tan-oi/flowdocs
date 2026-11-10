@@ -23,6 +23,7 @@ import {
 import { ReactiveOutput } from "./reactive-output";
 import { BlockPrompt } from "../shared/block-prompt";
 import { moveCaret } from "../shared/move-caret";
+import { ReactiveSources, type SourceChip } from "./reactive-sources";
 import { ReactiveTools } from "./reactive-tools";
 
 type State = "asking" | "waiting" | "done" | "failed" | "lost";
@@ -49,10 +50,10 @@ export function ReactiveView({
   const engineStatus = useSyncExternalStore(
     blockStatus.subscribe,
     readStatus,
-    readStatus,
+    readStatus
   );
   const busy = running || engineStatus === "in-flight";
-  const lostSources = useLostSources(editor, dependencies);
+  const { chips, lost: lostSources } = useSources(editor, dependencies);
   const state = getState({
     prompt,
     output,
@@ -91,6 +92,9 @@ export function ReactiveView({
   const isChart = format === "chart";
   const chartShown = isChart && (Boolean(output) || state === "waiting");
   const greyPrompt = <p className="text-quiet">{prompt}</p>;
+  const sources = (
+    <ReactiveSources chips={chips} onOpen={(id) => api.focusBlock(id)} />
+  );
 
   const draw = () => {
     switch (state) {
@@ -129,6 +133,7 @@ export function ReactiveView({
               onDelete={deleteNode}
             />
             <ReactiveOutput key={output} format={format} output={output} />
+            {sources}
           </>
         );
 
@@ -152,21 +157,25 @@ export function ReactiveView({
                 <ReactiveOutput format="chart" output={output} />
               </div>
               <ReactiveIssueBar {...issueProps} />
+              {sources}
             </>
           );
         }
         return (
-          <ReactiveIssueHover {...issueProps}>
-            {output ? (
-              <ReactiveOutput
-                format="text"
-                output={output}
-                className={SQUIGGLE}
-              />
-            ) : (
-              <p className={cn("text-quiet", SQUIGGLE)}>{prompt}</p>
-            )}
-          </ReactiveIssueHover>
+          <>
+            <ReactiveIssueHover {...issueProps}>
+              {output ? (
+                <ReactiveOutput
+                  format="text"
+                  output={output}
+                  className={SQUIGGLE}
+                />
+              ) : (
+                <p className={cn("text-quiet", SQUIGGLE)}>{prompt}</p>
+              )}
+            </ReactiveIssueHover>
+            {sources}
+          </>
         );
       }
     }
@@ -182,13 +191,13 @@ export function ReactiveView({
           busy || state === "waiting"
             ? "working"
             : state === "failed" || state === "lost"
-              ? "failed"
-              : "here"
+            ? "failed"
+            : "here"
         }
         className={cn(
           "-left-7 opacity-30 transition-opacity group-hover:opacity-100",
           isChart && output ? "top-0.5" : "top-2",
-          (state !== "done" || busy || selected) && "opacity-100",
+          (state !== "done" || busy || selected) && "opacity-100"
         )}
       />
       {draw()}
@@ -217,19 +226,46 @@ function getState({
   return "done";
 }
 
-// The dependencies whose source block is no longer in the document. Works for every update or change in the editor.
-// NOTE : HAS TO BE EDITED INTO SMTH BETTER
-function useLostSources(editor: Editor, dependencies: Dependency[]) {
+function useSources(editor: Editor, dependencies: Dependency[]) {
   return useEditorState({
     editor,
     selector: ({ editor }) => {
-      const ids = new Set<string>();
+      const wanted = new Set(dependencies.map((dep) => dep.sourceId));
+      const textById = new Map<string, string>();
       editor.state.doc.descendants((child) => {
-        if (child.attrs.id) ids.add(child.attrs.id);
+        const childId: string | undefined = child.attrs.id;
+        if (!childId || !wanted.has(childId)) return;
+        textById.set(
+          childId,
+          child.type.name === "reactive"
+            ? reactiveText(child.attrs)
+            : child.textContent
+        );
       });
-      return dependencies.filter(
-        (dependency) => !dependency.external && !ids.has(dependency.sourceId),
-      );
+
+      const local = dependencies.filter((dep) => !dep.external);
+      const chips: SourceChip[] = local.map((dep) => {
+        const text = textById.get(dep.sourceId);
+        return {
+          id: dep.sourceId,
+          label: shorten(text ?? dep.lastUsedText),
+          lost: text === undefined,
+        };
+      });
+      const lost = local.filter((dep) => !textById.has(dep.sourceId));
+      return { chips, lost };
     },
   });
+}
+
+function reactiveText(attrs: Record<string, unknown>): string {
+  if (attrs.format === "chart") return "Reactive chart";
+  return String(attrs.output || attrs.prompt || "");
+}
+
+function shorten(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "Empty block";
+  const head = words.slice(0, 4).join(" ");
+  return words.length > 4 ? `${head}…` : head;
 }

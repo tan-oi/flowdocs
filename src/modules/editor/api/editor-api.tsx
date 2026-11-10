@@ -1,7 +1,11 @@
 import type { Editor } from "@tiptap/core";
 import { EditorContent } from "@tiptap/react";
 import type { Node } from "@tiptap/pm/model";
-import { NodeSelection, type Transaction } from "@tiptap/pm/state";
+import {
+  NodeSelection,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { DocumentToolbar } from "../toolbar/document-toolbar";
 import { normalize } from "./normalize";
 import type {
@@ -55,7 +59,11 @@ export class EditorApi {
     const { selection } = this.#editor.state;
     if (!(selection instanceof NodeSelection)) return null;
     const { node } = selection;
-    return { id: node.attrs.id, type: node.type.name, attrs: { ...node.attrs } };
+    return {
+      id: node.attrs.id,
+      type: node.type.name,
+      attrs: { ...node.attrs },
+    };
   }
 
   getBlockAttrs(id: string): Record<string, unknown> | null {
@@ -96,9 +104,24 @@ export class EditorApi {
     if (!found) return false;
     const tr = this.#editor.state.tr.setNodeMarkup(found.pos, undefined, {
       ...found.node.attrs,
-      ...attrs
+      ...attrs,
     });
     this.#dispatch(tr);
+    return true;
+  }
+
+  focusBlock(id: string): boolean {
+    const found = this.#findBlock(id);
+    if (!found) return false;
+    const { state, view } = this.#editor;
+    const selection = found.node.isTextblock
+      ? TextSelection.create(state.doc, found.pos + found.node.nodeSize - 1)
+      : NodeSelection.create(state.doc, found.pos);
+    this.#dispatch(state.tr.setSelection(selection));
+    view.focus();
+    const dom = view.nodeDOM(found.pos);
+    if (dom instanceof HTMLElement)
+      dom.scrollIntoView({ block: "center", behavior: "smooth" });
     return true;
   }
 
