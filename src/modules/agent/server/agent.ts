@@ -16,14 +16,23 @@ const insertSchema = z.object({
     .max(5),
 });
 
+// Rule 3 lives in the shape: any number of normal blocks (b ids) plus at most one reactive block (an r id).
+const sourcesSchema = z.object({
+  blockIds: z.array(z.string().regex(/^b\d+$/)),
+  reactiveId: z
+    .string()
+    .regex(/^r\d+$/)
+    .nullable(),
+});
+
 const reactiveTextSchema = z.object({
   output: z.string(),
-  sourceIds: z.array(z.string()),
+  sources: sourcesSchema,
 });
 
 // A slim chart shape for the AI; ids, version and options are filled in by us, so it can't get them wrong.
 const reactiveChartSchema = z.object({
-  sourceIds: z.array(z.string()),
+  sources: sourcesSchema,
   chart: z.object({
     type: z.enum(["bar", "line", "donut"]),
     series: z
@@ -40,12 +49,13 @@ const reactiveChartSchema = z.object({
 const agent = new Agent({
   id: "flowdocs-agent",
   name: "FlowDocs agent",
-  instructions: "You write new content for a document.",
+  instructions:
+    "You write new content for a document. Never mention block ids (like b2 or r1) or list your sources in the text you write.",
   model: "openrouter/deepseek/deepseek-v4.1-flash",
 });
 
-const refreshTextSchema = reactiveTextSchema.omit({ sourceIds: true });
-const refreshChartSchema = reactiveChartSchema.omit({ sourceIds: true });
+const refreshTextSchema = reactiveTextSchema.omit({ sources: true });
+const refreshChartSchema = reactiveChartSchema.omit({ sources: true });
 
 export type InsertResult = z.infer<typeof insertSchema>;
 export type ReactiveResult = { output: string; sourceIds: string[] };
@@ -80,23 +90,22 @@ export async function writeReactive(
   const message =
     `Instruction for a block that keeps itself up to date: ${prompt}\n\n` +
     `Document:\n${doc}\n\n` +
-    `Base the content only on the document. In sourceIds, list the ids (like b2) of the blocks you used.`;
-  const toIds = (aliases: string[]) => [
-    ...new Set(aliases.flatMap((alias) => toId(alias) ?? [])),
-  ];
+    `Base the content only on the document. In sources, list the normal blocks you used in blockIds (b ids, like b2), ` +
+    `and set reactiveId to the one reactive block you used (an r id, like r1), or null. Use at most one reactive block.`;
+  const toIds = ({ blockIds, reactiveId }: z.infer<typeof sourcesSchema>) => {
+    const aliases = reactiveId ? [...blockIds, reactiveId] : blockIds;
+    return [...new Set(aliases.flatMap((alias) => toId(alias) ?? []))];
+  };
 
   if (format === "text") {
-    const { output, sourceIds } = await ask(message, reactiveTextSchema);
-    if (!output.trim()) throw new Error("The agent returned no text");
-    return { output, sourceIds: toIds(sourceIds) };
+    const { output, sources } = await ask(message, reactiveTextSchema);
+    const text = withoutIds(output);
+    if (!text) throw new Error("The agent returned no text");
+    return { output: text, sourceIds: toIds(sources) };
   }
 
-  const { chart, sourceIds } = await ask(
-    message,
-    reactiveChartSchema,
-    "medium"
-  );
-  return { output: toChartOutput(chart), sourceIds: toIds(sourceIds) };
+  const { chart, sources } = await ask(message, reactiveChartSchema, "medium");
+  return { output: toChartOutput(chart), sourceIds: toIds(sources) };
 }
 
 export async function refreshReactive(
@@ -117,8 +126,9 @@ export async function refreshReactive(
 
   if (format === "text") {
     const { output } = await ask(message, refreshTextSchema);
-    if (!output.trim()) throw new Error("The agent returned no text");
-    return { output };
+    const text = withoutIds(output);
+    if (!text) throw new Error("The agent returned no text");
+    return { output: text };
   }
 
   const { chart } = await ask(message, refreshChartSchema, "medium");
@@ -165,4 +175,12 @@ function describePrevious(format: ReactiveFormat, output: string): string {
       values: row.values,
     })),
   });
+}
+
+// The model sometimes echoes its sources into the text ("sourceIds: [b1, b4]", "(b2)"); readers should never see them.
+function withoutIds(output: string): string {
+  return output
+    .replace(/^\s*source\s*ids?\s*:.*$/gim, "")
+    .replace(/\s*[[(]\s*[br]\d+(?:\s*,\s*[br]\d+)*\s*[\])]/g, "")
+    .trim();
 }
