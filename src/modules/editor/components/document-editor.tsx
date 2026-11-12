@@ -30,6 +30,7 @@ export default function DocumentEditor({ repo }: { repo: DocumentRepository }) {
       <BlockStatusProvider
         subscribe={engine.subscribe}
         statusOf={engine.statusOf}
+        refresh={engine.refresh}
       >
         <api.Content />
         <api.Toolbar />

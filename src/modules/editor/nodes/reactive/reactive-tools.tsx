@@ -1,20 +1,18 @@
-import { RefreshCw, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 type ReactiveToolsProps = {
   selected: boolean;
-  running: boolean;
-  onRegenerate?: () => void;
   onDelete: () => void;
 };
 
-export function ReactiveTools({
-  selected,
-  running,
-  onRegenerate,
-  onDelete,
-}: ReactiveToolsProps) {
+export function ReactiveTools({ selected, onDelete }: ReactiveToolsProps) {
   return (
     <div
       className={cn(
@@ -22,27 +20,22 @@ export function ReactiveTools({
         selected && "opacity-100",
       )}
     >
-      {onRegenerate && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Regenerate"
-          disabled={running}
-          onClick={onRegenerate}
-          className="text-quiet hover:text-foreground"
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Delete reactive block"
+              onClick={onDelete}
+              className="text-quiet hover:text-foreground"
+            />
+          }
         >
-          <RefreshCw className={cn(running && "animate-spin")} />
-        </Button>
-      )}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Delete block"
-        onClick={onDelete}
-        className="text-quiet hover:text-foreground"
-      >
-        <Trash2 />
-      </Button>
+          <Trash2 />
+        </TooltipTrigger>
+        <TooltipContent>Delete reactive block</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

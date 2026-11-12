@@ -4,7 +4,12 @@ import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus";
 import { ChevronDown } from "lucide-react";
-import { useCallback, useState, type ReactElement } from "react";
+import {
+  useCallback,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -32,7 +37,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import type { EditorApi } from "@/src/modules/editor/api/editor-api";
+import { useBlockStatus } from "@/src/modules/reactivity/block-status-context";
 import { getTarget } from "./get-target";
 import {
   toolbarItems,
@@ -63,6 +70,7 @@ export function DocumentToolbar({
     item: DialogItem;
     context: ItemContext;
   } | null>(null);
+  const blocks = useBlockStatus();
 
   const shouldShow = useCallback<NonNullable<BubbleMenuProps["shouldShow"]>>(
     ({ view, element }) =>
@@ -73,6 +81,9 @@ export function DocumentToolbar({
 
   useEditorState({ editor, selector: ({ editor }) => editor.state });
   const target = getTarget(api);
+  const readStatus = () =>
+    target?.kind === "reactive" ? blocks.statusOf(target.id) : "ready";
+  useSyncExternalStore(blocks.subscribe, readStatus, readStatus);
   const items = target ? (toolbarItems[target.kind] as ToolbarItem[]) : [];
 
   return (
@@ -96,7 +107,7 @@ export function DocumentToolbar({
                 <Item
                   key={i}
                   item={item}
-                  context={{ api, target }}
+                  context={{ api, target, blocks }}
                   layer={layer}
                   openDialog={(item, context) => setDialog({ item, context })}
                 />
@@ -148,19 +159,23 @@ function Item({
   }
 
   if (item.type === "button" || item.type === "dialog") {
+    const button = item.type === "button" ? item : null;
     return (
       <Hint label={item.label}>
         <Button
           variant="ghost"
           size="icon-sm"
           aria-label={item.label}
+          disabled={button?.isDisabled?.(context) ?? false}
           onClick={() =>
             item.type === "button"
               ? item.onClick(context)
               : openDialog(item, context)
           }
         >
-          <item.icon />
+          <item.icon
+            className={cn(button?.isBusy?.(context) && "animate-spin")}
+          />
         </Button>
       </Hint>
     );

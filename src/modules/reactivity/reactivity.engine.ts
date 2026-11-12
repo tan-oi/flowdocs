@@ -1,8 +1,13 @@
 import { askForRefresh } from "../agent/agent-client";
 import type { EditorApi } from "../editor/api/editor-api";
 import type { Block } from "../editor/api/types";
-import type { BlockStatus, ReactiveStatus } from "./block-status-context";
+import type {
+  BlockStatus,
+  ReactiveStatus,
+  RefreshResult,
+} from "./block-status-context";
 import {
+  buildJob,
   detectStaleBlocks,
   hashText,
   indexSnapshot,
@@ -17,7 +22,7 @@ export class ReactivityEngine implements BlockStatus {
   constructor(api: EditorApi) {
     this.#api = api;
   }
-  // Arrow functions so they keep `this` when handed to useSyncExternalStore.
+  // Arrow functions so they keep `this` when handed out as callbacks (useSyncExternalStore, the toolbar).
   subscribe = (listener: () => void) => {
     this.#listeners.add(listener);
     return () => {
@@ -52,12 +57,25 @@ export class ReactivityEngine implements BlockStatus {
     return { jobs, lost: lostBlocks };
   }
 
-  async #run(job: job) {
+  refresh = async (id: string): Promise<RefreshResult> => {
+    const { reactiveBlocks, blocksById } = indexSnapshot(
+      this.#api.getSnapshot()
+    );
+    const block = reactiveBlocks.get(id);
+
+    if (!block) return { ok: true };
+    const jobData = buildJob(block, blocksById);
+    if (!jobData) return { ok: true };
+
+    return this.#run(jobData.job);
+  };
+
+  async #run(job: job): Promise<RefreshResult> {
     if (this.#failed.has(job.id)) {
       this.#failed.delete(job.id);
       this.#notify();
     }
-    if (this.#inFlight.has(job.id)) return;
+    if (this.#inFlight.has(job.id)) return { ok: true };
     this.#inFlight.add(job.id);
     this.#notify();
     let discarded = false;
@@ -80,7 +98,7 @@ export class ReactivityEngine implements BlockStatus {
         const text = textNow.get(input.sourceId);
         return text === undefined || hashText(text) !== input.hash;
       });
-      if (discarded) return;
+      if (discarded) return { ok: true };
 
       this.#api.applyGeneration(job.id, {
         output,
@@ -91,9 +109,11 @@ export class ReactivityEngine implements BlockStatus {
           lastUsedHash: input.hash,
         })),
       });
+      return { ok: true };
     } catch (error) {
       this.#failed.add(job.id);
       console.error("Couldn't update reactive block", job.id, error);
+      return { ok: false, error };
     } finally {
       this.#inFlight.delete(job.id);
       this.#notify();

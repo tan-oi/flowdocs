@@ -17,7 +17,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ComponentType } from "react";
-import { startReactive } from "@/src/modules/agent/start";
 import { ChartSpecSchema, type ChartSpec } from "@/src/modules/charts/spec";
 import type { EditorApi } from "@/src/modules/editor/api/editor-api";
 import type {
@@ -25,6 +24,7 @@ import type {
   Mark,
   TextStyle,
 } from "@/src/modules/editor/api/types";
+import type { BlockStatus } from "@/src/modules/reactivity/block-status-context";
 import { ChartDataDialog } from "./chart-data-dialog";
 import type { ToolbarTarget } from "./get-target";
 
@@ -34,6 +34,7 @@ export type TargetKind = Target["kind"];
 export type ItemContext<K extends TargetKind = TargetKind> = {
   api: EditorApi;
   target: Extract<Target, { kind: K }>;
+  blocks: Omit<BlockStatus, "subscribe">;
 };
 
 type Option = { id: string; name: string; icon: LucideIcon };
@@ -60,6 +61,8 @@ export type ToolbarItem<K extends TargetKind = TargetKind> =
       label: string;
       icon: LucideIcon;
       onClick: (context: ItemContext<K>) => void;
+      isDisabled?: (context: ItemContext<K>) => boolean;
+      isBusy?: (context: ItemContext<K>) => boolean;
     }
   | {
       type: "menu";
@@ -154,15 +157,20 @@ function chartSetting(
   };
 }
 
-function reactiveSources({ api }: ItemContext<"reactive">): string {
+function hasLostSource({ api, target }: ItemContext<"reactive">): boolean {
   const dependencies =
-    (api.getSelectedBlock()?.attrs.dependencies as Dependency[]) ?? [];
-  if (dependencies.length === 0) return "Reads nothing yet";
-  const names = dependencies.map(
-    (dependency) =>
-      api.getBlock(dependency.sourceId)?.text.trim() || "a missing block",
+    (api.getBlockAttrs(target.id)?.dependencies as Dependency[]) ?? [];
+  return dependencies.some(
+    (dependency) => !dependency.external && !api.has(dependency.sourceId),
   );
-  return `Reads from ${names.join(", ")}`;
+}
+
+function hasOutput({ api, target }: ItemContext<"reactive">): boolean {
+  return Boolean(api.getBlockAttrs(target.id)?.output);
+}
+
+function isRefreshing({ blocks, target }: ItemContext<"reactive">): boolean {
+  return blocks.statusOf(target.id) === "in-flight";
 }
 
 export const toolbarItems: { [K in TargetKind]: ToolbarItem<K>[] } = {
@@ -221,21 +229,30 @@ export const toolbarItems: { [K in TargetKind]: ToolbarItem<K>[] } = {
   ],
   reactive: [
     {
-      type: "button",
-      label: "Refresh",
-      icon: RefreshCw,
-      onClick: ({ api, target }) =>
-        void startReactive(api, target.id).catch(console.error),
-    },
-    {
       type: "info",
       label: "Instruction",
       icon: ScrollText,
-      title: "Keeps current",
-      lines: (context) => [
-        (context.api.getSelectedBlock()?.attrs.prompt as string) ?? "",
-        reactiveSources(context),
+      title: "Instruction",
+      lines: ({ api, target }) => [
+        (api.getBlockAttrs(target.id)?.prompt as string) ?? "",
       ],
+    },
+    {
+      type: "button",
+      label: "Refresh",
+      icon: RefreshCw,
+      onClick: ({ blocks, target }) =>
+        void blocks.refresh(target.id),
+      isDisabled: (context) =>
+        !hasOutput(context) || hasLostSource(context) || isRefreshing(context),
+      isBusy: isRefreshing,
+    },
+    { type: "separator" },
+    {
+      type: "button",
+      label: "Delete reactive block",
+      icon: Trash2,
+      onClick: ({ api, target }) => api.deleteBlock(target.id),
     },
   ],
 };

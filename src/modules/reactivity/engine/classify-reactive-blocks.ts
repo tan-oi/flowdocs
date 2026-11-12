@@ -55,45 +55,53 @@ export function hashText(text: string): string {
 
 export function detectStaleBlocks(
   reactiveBlocks: Map<string, ReactiveBlock>,
-  blocksById: Map<string, Block>
+  blocksById: Map<string, Block>,
 ): { jobs: job[]; lostBlocks: Set<string> } {
   const lostBlocks = new Set<string>();
   const jobs: job[] = [];
 
   for (const [id, block] of reactiveBlocks) {
-    let changed = false;
-    const inputs = [];
-    for (const dependency of block.dependencies) {
-      if (dependency.external) continue;
-
-      const currentBlock = blocksById.get(dependency.sourceId);
-
-      if (!currentBlock) {
-        lostBlocks.add(id);
-        break;
-      }
-
-      const currentHash = hashText(currentBlock.text);
-      inputs.push({
-        sourceId: currentBlock.id,
-        content: currentBlock.text,
-        hash: currentHash,
-      });
-      if (currentHash !== dependency.lastUsedHash) {
-        changed = true;
-      }
+    const value = buildJob(block, blocksById);
+    if (value === null) {
+      lostBlocks.add(id);
+      continue;
     }
 
-    if (changed && !lostBlocks.has(id)) {
-      jobs.push({
-        id,
-        prompt: block.prompt,
-        currentOutput: block.output,
-        format: block.format,
-        inputs,
-      });
+    if (value.changed) {
+      jobs.push(value.job);
     }
   }
 
   return { jobs, lostBlocks };
+}
+
+export function buildJob(
+  block: ReactiveBlock,
+  blocksById: Map<string, Block>,
+): { job: job; changed: boolean } | null {
+  const inputs = [];
+  let changed = false;
+  for (const dependency of block.dependencies) {
+    if (dependency.external) continue;
+
+    const currentBlock = blocksById.get(dependency.sourceId);
+    if (!currentBlock) return null;
+    const currentHash = hashText(currentBlock.text);
+
+    if (currentHash !== dependency.lastUsedHash) changed = true;
+    inputs.push({
+      sourceId: currentBlock.id,
+      content: currentBlock.text,
+      hash: currentHash,
+    });
+  }
+
+  const job = {
+    id: block.id,
+    prompt: block.prompt,
+    currentOutput: block.output,
+    format: block.format,
+    inputs,
+  };
+  return { job, changed };
 }

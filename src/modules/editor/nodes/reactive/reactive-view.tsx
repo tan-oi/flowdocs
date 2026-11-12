@@ -50,7 +50,7 @@ export function ReactiveView({
   const engineStatus = useSyncExternalStore(
     blockStatus.subscribe,
     readStatus,
-    readStatus
+    readStatus,
   );
   const busy = running || engineStatus === "in-flight";
   const { chips, lost: lostSources } = useSources(editor, dependencies);
@@ -113,11 +113,7 @@ export function ReactiveView({
       case "waiting":
         return (
           <>
-            <ReactiveTools
-              selected={selected}
-              running={busy}
-              onDelete={deleteNode}
-            />
+            <ReactiveTools selected={selected} onDelete={deleteNode} />
             {greyPrompt}
             {isChart && <ReactiveOutput format="chart" output="" loading />}
           </>
@@ -126,12 +122,6 @@ export function ReactiveView({
       case "done":
         return (
           <>
-            <ReactiveTools
-              selected={selected}
-              running={busy}
-              onRegenerate={askAgent}
-              onDelete={deleteNode}
-            />
             <ReactiveOutput key={output} format={format} output={output} />
             {sources}
           </>
@@ -143,10 +133,15 @@ export function ReactiveView({
           state === "lost"
             ? { kind: "lost", lost: lostSources }
             : { kind: "failed", hasOutput: Boolean(output) };
+        // An engine update that failed retries with the same sources; a lost source or a failed first run picks new ones.
+        const retry =
+          state === "failed" && engineStatus === "failed"
+            ? () => void blockStatus.refresh(id)
+            : askAgent;
         const issueProps = {
           issue,
           busy,
-          onRegenerate: askAgent,
+          onRegenerate: retry,
           onDelete: deleteNode,
         };
 
@@ -191,13 +186,13 @@ export function ReactiveView({
           busy || state === "waiting"
             ? "working"
             : state === "failed" || state === "lost"
-            ? "failed"
-            : "here"
+              ? "failed"
+              : "here"
         }
         className={cn(
           "-left-7 opacity-30 transition-opacity group-hover:opacity-100",
           isChart && output ? "top-0.5" : "top-2",
-          (state !== "done" || busy || selected) && "opacity-100"
+          (state !== "done" || busy || selected) && "opacity-100",
         )}
       />
       {draw()}
@@ -222,7 +217,8 @@ function getState({
   if (!prompt) return "asking";
   if (lost && !running) return "lost";
   if (failed && !running) return "failed";
-  if (!output) return "waiting";
+  // No output and nothing running means the first run was cut short (a reload mid-generation).
+  if (!output) return running ? "waiting" : "failed";
   return "done";
 }
 
@@ -239,7 +235,7 @@ function useSources(editor: Editor, dependencies: Dependency[]) {
           childId,
           child.type.name === "reactive"
             ? reactiveText(child.attrs)
-            : child.textContent
+            : child.textContent,
         );
       });
 
