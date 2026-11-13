@@ -1,7 +1,5 @@
 import type { DocMeta } from "@/src/modules/documents/documents-manager/document.manager";
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
-
 export function groupDocuments(
   docs: readonly Readonly<DocMeta>[],
   visible: number,
@@ -13,8 +11,9 @@ export function groupDocuments(
         new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     )
     .slice(0, visible);
+  const today = new Date(now).toDateString();
   const isRecent = (doc: Readonly<DocMeta>) =>
-    now - new Date(doc.updatedAt).getTime() < WEEK;
+    new Date(doc.updatedAt).toDateString() === today;
   return {
     recent: shown.filter(isRecent),
     older: shown.filter((doc) => !isRecent(doc)),
