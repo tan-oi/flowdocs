@@ -34,6 +34,7 @@ export default function DocumentEditor({ repo }: { repo: DocumentRepository }) {
       >
         <api.Content />
         <api.Toolbar />
+        <api.Suggestions />
       </BlockStatusProvider>
     </EditorApiProvider>
   );

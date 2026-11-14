@@ -1,5 +1,6 @@
 import type { Node } from "@tiptap/pm/model";
 import { describeChart } from "./describe-chart";
+import { hasSuggestion, SUGGEST_INSERT } from "./suggestions";
 import type { Block } from "./types";
 
 const WHOLE_BLOCKS = new Set(["orderedList", "bulletList", "blockquote"]);
@@ -45,11 +46,22 @@ export function normalize(doc: Node): Block[] {
         id,
         kind: "text",
         type: node.type.name,
-        text: node.textContent,
+        text: acceptedText(node),
       });
       return false;
     }
     return true;
   });
   return blocks;
+}
+
+// A pending suggestion still reads as the old text, so nothing reacts to it yet.
+function acceptedText(node: Node): string {
+  if (!hasSuggestion(node)) return node.textContent;
+  let text = "";
+  node.forEach((child) => {
+    if (!child.marks.some((mark) => mark.type.name === SUGGEST_INSERT))
+      text += child.textContent;
+  });
+  return text;
 }

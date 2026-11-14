@@ -43,6 +43,7 @@
     "d3-shape": "^3.2.0",
     "dexie": "4.4.7",
     "dexie-react-hooks": "4.4.0",
+    "diff": "^8.0.2",
     "drizzle-orm": "^0.45.2",
     "lucide-react": "^1.59.0",
     "mastra": "^1.30.0",

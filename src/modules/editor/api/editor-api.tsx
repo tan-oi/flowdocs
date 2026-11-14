@@ -6,8 +6,15 @@ import {
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
+import { SuggestionBar } from "../components/suggestion-bar";
 import { DocumentToolbar } from "../toolbar/document-toolbar";
 import { normalize } from "./normalize";
+import {
+  countSuggestions,
+  hasSuggestion,
+  resolveSuggestions,
+  suggestText,
+} from "./suggestions";
 import type {
   Block,
   Dependency,
@@ -29,6 +36,8 @@ export class EditorApi {
   Content = () => <EditorContent editor={this.#editor} />;
 
   Toolbar = () => <DocumentToolbar editor={this.#editor} api={this} />;
+
+  Suggestions = () => <SuggestionBar editor={this.#editor} api={this} />;
 
   getSnapshot(): Block[] {
     return normalize(this.#editor.state.doc);
@@ -54,7 +63,6 @@ export class EditorApi {
     return null;
   }
 
-  // A clicked block (chart, reactive...), as opposed to text inside one.
   getSelectedBlock(): SelectedBlock | null {
     const { selection } = this.#editor.state;
     if (!(selection instanceof NodeSelection)) return null;
@@ -123,6 +131,26 @@ export class EditorApi {
     if (dom instanceof HTMLElement)
       dom.scrollIntoView({ block: "center", behavior: "smooth" });
     return true;
+  }
+
+  suggestBlockText(id: string, text: string): boolean {
+    const found = this.#findBlock(id);
+    if (!found || !found.node.isTextblock || hasSuggestion(found.node))
+      return false;
+    const tr = this.#editor.state.tr;
+    if (!suggestText(tr, found.node, found.pos, text)) return false;
+    this.#dispatch(tr);
+    return true;
+  }
+
+  countSuggestions(): number {
+    return countSuggestions(this.#editor.state.doc);
+  }
+
+  resolveSuggestions(accept: boolean) {
+    const tr = this.#editor.state.tr;
+    resolveSuggestions(tr, accept);
+    if (tr.docChanged) this.#dispatch(tr);
   }
 
   deleteBlock(id: string): boolean {
