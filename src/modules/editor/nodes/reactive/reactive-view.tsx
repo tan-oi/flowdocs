@@ -5,7 +5,6 @@ import {
   type ReactNodeViewProps,
 } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
-import { SaveDot } from "@/components/flow/save-dot";
 import { cn } from "@/lib/utils";
 import { useEditorApiContext } from "@/src/modules/editor/api/editor-api-context";
 import type {
@@ -21,6 +20,7 @@ import {
   type Issue,
 } from "./reactive-issue";
 import { ReactiveOutput } from "./reactive-output";
+import { ReactivePebble } from "./reactive-pebble";
 import { BlockPrompt } from "../shared/block-prompt";
 import { moveCaret } from "../shared/move-caret";
 import { ReactiveSources, type SourceChip } from "./reactive-sources";
@@ -181,7 +181,7 @@ export function ReactiveView({
       contentEditable={false}
       className={cn("group relative", chartShown && "my-10")}
     >
-      <SaveDot
+      <ReactivePebble
         state={
           busy || state === "waiting"
             ? "working"
@@ -189,11 +189,7 @@ export function ReactiveView({
               ? "failed"
               : "here"
         }
-        className={cn(
-          "-left-7 opacity-30 transition-opacity group-hover:opacity-100",
-          isChart && output ? "top-0.5" : "top-2",
-          (state !== "done" || busy || selected) && "opacity-100",
-        )}
+        className={cn("-left-6", isChart && output ? "top-0.5" : "top-2")}
       />
       {draw()}
     </NodeViewWrapper>
