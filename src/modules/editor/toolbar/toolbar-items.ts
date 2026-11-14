@@ -25,6 +25,7 @@ import type {
   TextStyle,
 } from "@/src/modules/editor/api/types";
 import type { BlockStatus } from "@/src/modules/reactivity/block-status-context";
+import { refreshBlock } from "../nodes/reactive/refresh-block";
 import { ChartDataDialog } from "./chart-data-dialog";
 import type { ToolbarTarget } from "./get-target";
 
@@ -241,8 +242,7 @@ export const toolbarItems: { [K in TargetKind]: ToolbarItem<K>[] } = {
       type: "button",
       label: "Refresh",
       icon: RefreshCw,
-      onClick: ({ blocks, target }) =>
-        void blocks.refresh(target.id),
+      onClick: ({ blocks, target }) => refreshBlock(blocks.refresh, target.id),
       isDisabled: (context) =>
         !hasOutput(context) || hasLostSource(context) || isRefreshing(context),
       isBusy: isRefreshing,

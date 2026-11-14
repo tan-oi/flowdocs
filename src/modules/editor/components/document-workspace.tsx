@@ -7,6 +7,7 @@ import type { Document } from "@/src/modules/documents/document.types";
 import { getDocumentLocal } from "@/src/modules/documents/local/local-store";
 import ActiveDocument from "./active-document";
 import DocumentSidebar from "./sidebar/document-sidebar";
+import { messageOf, toast } from "@/components/flow/toast";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
   useDocumentManager,
@@ -117,7 +118,12 @@ export function DocumentRouteSync() {
         if (document && openDocument(document, documentId)) return;
         router.replace("/document/new", { scroll: false });
       })
-      .catch(console.error);
+      .catch((error) => {
+        console.error(error);
+        toast.error("Couldn't open this document", {
+          detail: messageOf(error),
+        });
+      });
     return () => {
       cancelled = true;
     };

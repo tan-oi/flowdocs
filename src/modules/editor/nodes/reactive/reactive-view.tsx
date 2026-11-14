@@ -5,6 +5,7 @@ import {
   type ReactNodeViewProps,
 } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
+import { messageOf, toast } from "@/components/flow/toast";
 import { cn } from "@/lib/utils";
 import { useEditorApiContext } from "@/src/modules/editor/api/editor-api-context";
 import type {
@@ -25,6 +26,7 @@ import { BlockPrompt } from "../shared/block-prompt";
 import { moveCaret } from "../shared/move-caret";
 import { ReactiveSources, type SourceChip } from "./reactive-sources";
 import { ReactiveTools } from "./reactive-tools";
+import { refreshBlock } from "./refresh-block";
 
 type State = "asking" | "waiting" | "done" | "failed" | "lost";
 
@@ -67,8 +69,12 @@ export function ReactiveView({
     setFailed(false);
     try {
       await startReactive(api, id);
-    } catch {
+    } catch (error) {
       setFailed(true);
+      toast.error("Couldn't write this block", {
+        detail: messageOf(error),
+        action: { label: "Retry", run: askAgent },
+      });
     } finally {
       setRunning(false);
     }
@@ -136,7 +142,7 @@ export function ReactiveView({
         // An engine update that failed retries with the same sources; a lost source or a failed first run picks new ones.
         const retry =
           state === "failed" && engineStatus === "failed"
-            ? () => void blockStatus.refresh(id)
+            ? () => refreshBlock(blockStatus.refresh, id)
             : askAgent;
         const issueProps = {
           issue,
