@@ -5,6 +5,7 @@ import type {
   RefreshResult,
 } from "./server/agent";
 import axios from "axios";
+import { KEY_HEADER, MODEL_HEADER, readApiKey, readModel } from "./api-key";
 
 export async function askForBlocks(
   prompt: string,
@@ -47,7 +48,9 @@ export async function askForRefresh(
 
 async function callAgent<T>(body: object): Promise<T> {
   try {
-    const { data } = await axios.post("/api/agent", body);
+    const { data } = await axios.post("/api/agent", body, {
+      headers: { [KEY_HEADER]: readApiKey(), [MODEL_HEADER]: readModel() },
+    });
     return data.data;
   } catch (err) {
     if (axios.isAxiosError(err) && err.response?.data?.error?.message) {

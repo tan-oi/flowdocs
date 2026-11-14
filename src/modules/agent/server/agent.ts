@@ -2,6 +2,7 @@ import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
 import { ChartSpecSchema } from "../../charts/spec";
 import type { ReactiveFormat } from "../../editor/api/types";
+import type { ModelId } from "../models";
 import { aliasDoc, CURSOR_ALIAS, type DocBlock } from "./alias-doc";
 
 const insertSchema = z.object({
@@ -75,13 +76,6 @@ const INSTRUCTIONS = [
   "Never mention block ids (like b2 or r1) or list your sources in the text you write.",
 ].join("\n");
 
-const agent = new Agent({
-  id: "flowdocs-agent",
-  name: "FlowDocs agent",
-  instructions: INSTRUCTIONS,
-  model: "openrouter/deepseek/deepseek-v4.1-flash",
-});
-
 const refreshTextSchema = reactiveTextSchema.omit({ sources: true });
 const refreshChartSchema = reactiveChartSchema.omit({ sources: true });
 
@@ -91,13 +85,24 @@ export type InsertResult =
   | { action: "replace"; targetId: string; text: string };
 export type ReactiveResult = { output: string; sourceIds: string[] };
 export type RefreshResult = { output: string };
+export type Access = { apiKey: string; model: ModelId };
+
+function agentFor({ apiKey, model }: Access) {
+  return new Agent({
+    id: "flowdocs-agent",
+    name: "FlowDocs agent",
+    instructions: INSTRUCTIONS,
+    model: { id: `openrouter/${model}`, apiKey },
+  });
+}
 
 async function ask<T extends z.ZodType>(
+  access: Access,
   message: string,
   schema: T,
   effort: "low" | "medium" = "low"
 ): Promise<z.infer<T>> {
-  const result = await agent.generate(message, {
+  const result = await agentFor(access).generate(message, {
     structuredOutput: { schema },
     providerOptions: { openrouter: { reasoning: { effort } } },
   });
@@ -105,6 +110,7 @@ async function ask<T extends z.ZodType>(
 }
 
 export async function writeBlocks(
+  access: Access,
   prompt: string,
   snapshot: DocBlock[]
 ): Promise<InsertResult> {
@@ -118,7 +124,7 @@ export async function writeBlocks(
     `- replace: when the request asks to change, fix, shorten or rewrite something already in the document. ` +
     `Set rewriteId to that one paragraph or heading (a b id) and rewrittenText to its full new text: copy every part that should stay ` +
     `word for word and change only what the request asks. Leave insertAfter null and newBlocks empty.`;
-  const answer = await ask(message, insertSchema);
+  const answer = await ask(access, message, insertSchema);
   return answer.action === "replace"
     ? toReplace(answer, { doc, toId, typeOf })
     : toAdd(answer, { doc, toId, typeOf });
@@ -152,6 +158,7 @@ function toAdd(
 }
 
 export async function writeReactive(
+  access: Access,
   prompt: string,
   format: ReactiveFormat,
   snapshot: DocBlock[]
@@ -168,17 +175,23 @@ export async function writeReactive(
   };
 
   if (format === "text") {
-    const { output, sources } = await ask(message, reactiveTextSchema);
+    const { output, sources } = await ask(access, message, reactiveTextSchema);
     const text = withoutIds(output);
     if (!text) throw new Error("The agent returned no text");
     return { output: text, sourceIds: toIds(sources) };
   }
 
-  const { chart, sources } = await ask(message, reactiveChartSchema, "medium");
+  const { chart, sources } = await ask(
+    access,
+    message,
+    reactiveChartSchema,
+    "medium"
+  );
   return { output: toChartOutput(chart), sourceIds: toIds(sources) };
 }
 
 export async function refreshReactive(
+  access: Access,
   prompt: string,
   format: ReactiveFormat,
   sources: DocBlock[],
@@ -195,13 +208,13 @@ export async function refreshReactive(
     `Update it so it matches the sources now. Keep the same form, length and tone, and change only what the new sources require.`;
 
   if (format === "text") {
-    const { output } = await ask(message, refreshTextSchema);
+    const { output } = await ask(access, message, refreshTextSchema);
     const text = withoutIds(output);
     if (!text) throw new Error("The agent returned no text");
     return { output: text };
   }
 
-  const { chart } = await ask(message, refreshChartSchema, "medium");
+  const { chart } = await ask(access, message, refreshChartSchema, "medium");
   return { output: toChartOutput(chart) };
 }
 

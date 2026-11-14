@@ -19,6 +19,7 @@ import type { SaveStatus } from "@/components/flow/save-dot";
 import type { DocMeta } from "@/src/modules/documents/documents-manager/document.manager";
 import { useDocumentManagerSnapshot } from "@/src/modules/documents/documents-manager/document-manager-provider";
 import { groupDocuments } from "./document-groups";
+import { ApiKeyDialog } from "./api-key-dialog";
 import { DocumentRow } from "./document-row";
 
 const PAGE = 20;
@@ -170,10 +171,11 @@ export default function DocumentSidebar() {
         </div>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-border/70 px-5 py-3.5 text-[11px] text-quiet">
+      <SidebarFooter className="flex-row items-center justify-between border-t border-border/70 py-2 pr-3 pl-5 text-[11px] text-quiet">
         <span role="status">
           {activeStatus ? footerText[activeStatus] : ""}
         </span>
+        <ApiKeyDialog />
       </SidebarFooter>
     </Sidebar>
   );
