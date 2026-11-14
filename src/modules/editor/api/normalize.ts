@@ -1,4 +1,5 @@
 import type { Node } from "@tiptap/pm/model";
+import { describeChart } from "./describe-chart";
 import type { Block } from "./types";
 
 const WHOLE_BLOCKS = new Set(["orderedList", "bulletList", "blockquote"]);
@@ -16,7 +17,16 @@ export function normalize(doc: Node): Block[] {
         prompt,
         output,
         dependencies,
-        text: output,
+        text: format === "chart" ? describeChart(output) : output,
+      });
+      return false;
+    }
+    if (node.type.name === "chart" && id) {
+      blocks.push({
+        id,
+        kind: "text",
+        type: "chart",
+        text: describeChart(node.attrs.spec),
       });
       return false;
     }

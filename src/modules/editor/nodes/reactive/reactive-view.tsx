@@ -7,6 +7,7 @@ import {
 import type { Editor } from "@tiptap/core";
 import { messageOf, toast } from "@/components/flow/toast";
 import { cn } from "@/lib/utils";
+import { describeChart } from "@/src/modules/editor/api/describe-chart";
 import { useEditorApiContext } from "@/src/modules/editor/api/editor-api-context";
 import type {
   Dependency,
@@ -237,7 +238,9 @@ function useSources(editor: Editor, dependencies: Dependency[]) {
           childId,
           child.type.name === "reactive"
             ? reactiveText(child.attrs)
-            : child.textContent,
+            : child.type.name === "chart"
+              ? describeChart(child.attrs.spec).split("\n")[0]
+              : child.textContent,
         );
       });
 
