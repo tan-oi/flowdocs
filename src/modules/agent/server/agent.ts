@@ -2,19 +2,41 @@ import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
 import { ChartSpecSchema } from "../../charts/spec";
 import type { ReactiveFormat } from "../../editor/api/types";
-import { aliasDoc, type DocBlock } from "./alias-doc";
+import { aliasDoc, CURSOR_ALIAS, type DocBlock } from "./alias-doc";
 
 const insertSchema = z.object({
-  blocks: z
+  action: z.enum(["add", "replace"]),
+  insertAfter: z
+    .string()
+    .nullable()
+    .describe(
+      `add only: the id of the block the new blocks go after, or "${CURSOR_ALIAS}". Null for replace.`
+    ),
+  newBlocks: z
     .array(
       z.object({
         type: z.enum(["heading", "paragraph"]),
         text: z.string(),
       })
     )
-    .min(1)
-    .max(5),
+    .max(5)
+    .describe("add only: the blocks to write, in order. Empty for replace."),
+  rewriteId: z
+    .string()
+    .nullable()
+    .describe(
+      "replace only: the id of the one paragraph or heading to rewrite. Null for add."
+    ),
+  rewrittenText: z
+    .string()
+    .nullable()
+    .describe("replace only: that block's full new text. Null for add."),
 });
+
+type InsertAnswer = z.infer<typeof insertSchema>;
+type Aliases = ReturnType<typeof aliasDoc>;
+
+const REWRITABLE = new Set(["paragraph", "heading"]);
 
 // Rule 3 lives in the shape: any number of normal blocks (b ids) plus at most one reactive block (an r id).
 const sourcesSchema = z.object({
@@ -46,18 +68,27 @@ const reactiveChartSchema = z.object({
   }),
 });
 
+const INSTRUCTIONS = [
+  "You write content for a document editor.",
+  'Write plain, specific prose in the document\'s own voice. No preamble ("Here is..."), no sign-off, no markdown headings.',
+  "Use only facts from the document or the request. Don't invent numbers, names or dates.",
+  "Never mention block ids (like b2 or r1) or list your sources in the text you write.",
+].join("\n");
+
 const agent = new Agent({
   id: "flowdocs-agent",
   name: "FlowDocs agent",
-  instructions:
-    "You write new content for a document. Never mention block ids (like b2 or r1) or list your sources in the text you write.",
+  instructions: INSTRUCTIONS,
   model: "openrouter/deepseek/deepseek-v4.1-flash",
 });
 
 const refreshTextSchema = reactiveTextSchema.omit({ sources: true });
 const refreshChartSchema = reactiveChartSchema.omit({ sources: true });
 
-export type InsertResult = z.infer<typeof insertSchema>;
+export type InsertBlock = InsertAnswer["newBlocks"][number];
+export type InsertResult =
+  | { action: "add"; afterId: string | null; blocks: InsertBlock[] }
+  | { action: "replace"; targetId: string; text: string };
 export type ReactiveResult = { output: string; sourceIds: string[] };
 export type RefreshResult = { output: string };
 
@@ -77,8 +108,47 @@ export async function writeBlocks(
   prompt: string,
   snapshot: DocBlock[]
 ): Promise<InsertResult> {
-  const { doc } = aliasDoc(snapshot);
-  return ask(`Request: ${prompt}\n\nDocument:\n${doc}`, insertSchema);
+  const { doc, toId, typeOf } = aliasDoc(snapshot);
+  const message =
+    `Request: ${prompt}\n\n` +
+    `Document:\n${doc}\n\n` +
+    `Choose one action.\n` +
+    `- add: write new blocks. Set insertAfter to the id of the block they go after, or "${CURSOR_ALIAS}" for where the user is writing (the usual choice). ` +
+    `Leave rewriteId and rewrittenText null.\n` +
+    `- replace: when the request asks to change, fix, shorten or rewrite something already in the document. ` +
+    `Set rewriteId to that one paragraph or heading (a b id) and rewrittenText to its full new text: copy every part that should stay ` +
+    `word for word and change only what the request asks. Leave insertAfter null and newBlocks empty.`;
+  const answer = await ask(message, insertSchema);
+  return answer.action === "replace"
+    ? toReplace(answer, { doc, toId, typeOf })
+    : toAdd(answer, { doc, toId, typeOf });
+}
+
+function toReplace(
+  { rewriteId, rewrittenText }: InsertAnswer,
+  { toId, typeOf }: Aliases
+): InsertResult {
+  const targetId = rewriteId && toId(rewriteId);
+  if (!rewriteId || !targetId)
+    throw new Error("The agent picked a block that isn't in the document");
+  if (!REWRITABLE.has(typeOf(rewriteId) ?? ""))
+    throw new Error("Only paragraphs and headings can be rewritten");
+  const text = withoutIds(rewrittenText ?? "");
+  if (!text) throw new Error("The agent returned no text");
+  return { action: "replace", targetId, text };
+}
+
+function toAdd(
+  { insertAfter, newBlocks }: InsertAnswer,
+  { toId }: Aliases
+): InsertResult {
+  const blocks = newBlocks
+    .map((block) => ({ ...block, text: withoutIds(block.text) }))
+    .filter((block) => block.text);
+  if (blocks.length === 0) throw new Error("The agent returned no text");
+  const afterId =
+    insertAfter && insertAfter !== CURSOR_ALIAS ? toId(insertAfter) : null;
+  return { action: "add", afterId, blocks };
 }
 
 export async function writeReactive(

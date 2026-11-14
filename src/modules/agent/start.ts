@@ -9,19 +9,36 @@ import {
   indexSnapshot,
 } from "@/src/modules/reactivity/engine/classify-reactive-blocks";
 import { askForBlocks, askForReactive } from "./agent-client";
-import type { InsertResult } from "./server/agent";
+import type { InsertBlock } from "./server/agent";
 
 export async function startInsert(
   api: EditorApi,
   blockId: string,
   prompt: string
 ) {
-  const { blocks } = await askForBlocks(prompt, api.getSnapshot());
+  const result = await askForBlocks(prompt, api.getSnapshot(blockId));
   if (!api.has(blockId)) return;
-  api.replaceBlockWith(blockId, blocks.map(toNewBlock));
+
+  if (result.action === "replace") {
+    if (!api.suggestBlockText(result.targetId, result.text))
+      throw new Error("Couldn't suggest that change. Try again.");
+    api.deleteBlock(blockId);
+    api.focusBlock(result.targetId);
+    return;
+  }
+
+  const blocks = result.blocks.map(toNewBlock);
+  if (!result.afterId || !api.has(result.afterId)) {
+    api.replaceBlockWith(blockId, blocks);
+    return;
+  }
+  let afterId = result.afterId;
+  for (const block of blocks)
+    afterId = api.insertBlock(afterId, block) ?? afterId;
+  api.deleteBlock(blockId);
 }
 
-function toNewBlock(block: InsertResult["blocks"][number]): NewBlock {
+function toNewBlock(block: InsertBlock): NewBlock {
   if (block.type === "heading") {
     return { type: "heading", attrs: { level: 2 }, text: block.text };
   }

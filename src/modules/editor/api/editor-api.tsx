@@ -39,8 +39,8 @@ export class EditorApi {
 
   Suggestions = () => <SuggestionBar editor={this.#editor} api={this} />;
 
-  getSnapshot(): Block[] {
-    return normalize(this.#editor.state.doc);
+  getSnapshot(cursorId?: string): Block[] {
+    return normalize(this.#editor.state.doc, cursorId);
   }
 
   getBlock(id: string): Block | null {

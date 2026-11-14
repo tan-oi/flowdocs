@@ -4,10 +4,14 @@ import { hasSuggestion, SUGGEST_INSERT } from "./suggestions";
 import type { Block } from "./types";
 
 const WHOLE_BLOCKS = new Set(["orderedList", "bulletList", "blockquote"]);
-export function normalize(doc: Node): Block[] {
+export function normalize(doc: Node, cursorId?: string): Block[] {
   const blocks: Block[] = [];
   doc.descendants((node) => {
     const id = node.attrs.id as string | undefined;
+    if (cursorId && id === cursorId) {
+      blocks.push({ id, kind: "text", type: "cursor", text: "" });
+      return false;
+    }
     if (node.type.name === "reactive" && id) {
       const { format, prompt, output, dependencies } = node.attrs;
       blocks.push({
