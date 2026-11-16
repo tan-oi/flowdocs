@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { TriangleAlert, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   HoverCard,
@@ -21,51 +20,76 @@ type IssueProps = {
   onDelete: () => void;
 };
 
+const SHOWN_SOURCES = 2;
+
 function describe(issue: Issue) {
   if (issue.kind === "failed") {
-    return {
-      Icon: TriangleAlert,
-      title: "Couldn't update",
-      detail: issue.hasOutput
-        ? "The last update failed, so the old text is kept."
-        : "The agent couldn't write this block.",
-      action: "Try again",
-    };
+    return issue.hasOutput
+      ? {
+          title: "Update failed",
+          detail: "Showing the last version.",
+          action: "Try again",
+        }
+      : {
+          title: "Couldn't write this",
+          detail: "The agent didn't return anything.",
+          action: "Try again",
+        };
   }
   return {
-    Icon: Unlink,
-    title: "Lost its source",
-    detail:
-      issue.lost.length > 1
-        ? `${issue.lost.length} blocks it read were deleted.`
-        : `"${issue.lost[0].lastUsedText}" was deleted.`,
+    title: issue.lost.length > 1 ? "Sources deleted" : "Source deleted",
+    detail: "Regenerate to pick new ones from this page.",
     action: "Regenerate",
   };
 }
 
 function IssueBody({ issue, busy, onRegenerate, onDelete }: IssueProps) {
-  const { Icon, title, detail, action } = describe(issue);
+  const { title, detail, action } = describe(issue);
+  const lost = issue.kind === "lost" ? issue.lost : [];
+  const hidden = lost.length - SHOWN_SOURCES;
 
   return (
-    <div role="alert" className="flex gap-2.5">
-      <Icon className="mt-0.5 size-4 shrink-0 text-error" />
+    <div role="alert" className="flex gap-3">
+      <span
+        aria-hidden="true"
+        className="mt-1.5 size-1.5 flex-none rounded-full bg-error ring-4 ring-error/15"
+      />
       <div className="min-w-0 flex-1">
-        <div className="text-sm text-foreground">{title}</div>
-        <div className="mt-0.5 line-clamp-2 text-xs text-quiet">{detail}</div>
-        <div className="mt-2.5 flex gap-1.5">
+        <div className="text-[13px] leading-snug font-medium text-foreground">
+          {title}
+        </div>
+        <div className="mt-0.5 text-xs leading-snug text-muted-foreground">
+          {detail}
+        </div>
+        {lost.length > 0 && (
+          <ul className="mt-2.5 space-y-1">
+            {lost.slice(0, SHOWN_SOURCES).map((dependency) => (
+              <li
+                key={dependency.sourceId}
+                className="truncate rounded-md bg-accent/50 px-2 py-1 text-xs text-quiet line-through decoration-error/60"
+              >
+                {dependency.lastUsedText}
+              </li>
+            ))}
+            {hidden > 0 && (
+              <li className="px-2 text-xs text-quiet">+{hidden} more</li>
+            )}
+          </ul>
+        )}
+        <div className="mt-3 flex gap-1">
           <Button
-            size="sm"
-            variant="secondary"
+            size="xs"
             disabled={busy}
             onClick={onRegenerate}
+            className="rounded-full bg-orange-soft px-2.5 text-primary transition-[background-color,transform] duration-150 hover:bg-primary/20 active:scale-95"
           >
             {action}
           </Button>
           <Button
-            size="sm"
+            size="xs"
             variant="ghost"
             onClick={onDelete}
-            className="text-quiet hover:text-foreground"
+            className="rounded-full px-2.5 text-quiet transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-95 dark:hover:bg-accent"
           >
             Delete
           </Button>
@@ -88,7 +112,7 @@ export function ReactiveIssueHover({
         side="bottom"
         align="start"
         alignOffset={0}
-        className="w-80 p-3 shadow-popover ring-0"
+        className="w-72 rounded-xl p-3.5 shadow-popover ring-0"
       >
         <IssueBody {...props} />
       </HoverCardContent>
@@ -99,7 +123,7 @@ export function ReactiveIssueHover({
 export function ReactiveIssueBar(props: IssueProps) {
   return (
     <div className="absolute inset-0 z-1 flex items-center justify-center">
-      <div className="w-96 rounded-lg bg-popover p-3 shadow-popover">
+      <div className="w-72 rounded-xl bg-popover p-3.5 shadow-popover">
         <IssueBody {...props} />
       </div>
     </div>

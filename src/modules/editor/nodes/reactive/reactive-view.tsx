@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   NodeViewWrapper,
   useEditorState,
@@ -21,13 +21,13 @@ import {
   SQUIGGLE,
   type Issue,
 } from "./reactive-issue";
+import { ReactiveMenu, type SourceChip } from "./reactive-menu";
 import { ReactiveOutput } from "./reactive-output";
 import { ReactivePebble } from "./reactive-pebble";
 import { BlockPrompt } from "../shared/block-prompt";
 import { moveCaret } from "../shared/move-caret";
-import { ReactiveSources, type SourceChip } from "./reactive-sources";
-import { ReactiveTools } from "./reactive-tools";
 import { refreshBlock } from "./refresh-block";
+import { highlightSources } from "./source-highlight";
 
 type State = "asking" | "waiting" | "done" | "failed" | "lost";
 
@@ -35,7 +35,6 @@ export function ReactiveView({
   node,
   editor,
   getPos,
-  selected,
   updateAttributes,
   deleteNode,
 }: ReactNodeViewProps) {
@@ -96,12 +95,27 @@ export function ReactiveView({
     if (refocus) moveCaret(editor, pos);
   };
 
+  const regenerate =
+    state === "lost" || (state === "failed" && engineStatus !== "failed")
+      ? askAgent
+      : () => void refreshBlock(blockStatus.refresh, id);
+
+  const lighting = useRef(false);
+  const highlight = (ids: string[]) => {
+    lighting.current = ids.length > 0;
+    highlightSources(editor, ids);
+  };
+  const liveSources = chips.filter((chip) => !chip.lost).map(({ id }) => id);
+  useEffect(
+    () => () => {
+      if (lighting.current) queueMicrotask(() => highlightSources(editor, []));
+    },
+    [editor],
+  );
+
   const isChart = format === "chart";
   const chartShown = isChart && (Boolean(output) || state === "waiting");
   const greyPrompt = <p className="text-quiet">{prompt}</p>;
-  const sources = (
-    <ReactiveSources chips={chips} onOpen={(id) => api.focusBlock(id)} />
-  );
 
   const draw = () => {
     switch (state) {
@@ -120,19 +134,13 @@ export function ReactiveView({
       case "waiting":
         return (
           <>
-            <ReactiveTools selected={selected} onDelete={deleteNode} />
             {greyPrompt}
             {isChart && <ReactiveOutput format="chart" output="" loading />}
           </>
         );
 
       case "done":
-        return (
-          <>
-            <ReactiveOutput key={output} format={format} output={output} />
-            {sources}
-          </>
-        );
+        return <ReactiveOutput key={output} format={format} output={output} />;
 
       case "failed":
       case "lost": {
@@ -140,15 +148,10 @@ export function ReactiveView({
           state === "lost"
             ? { kind: "lost", lost: lostSources }
             : { kind: "failed", hasOutput: Boolean(output) };
-        // An engine update that failed retries with the same sources; a lost source or a failed first run picks new ones.
-        const retry =
-          state === "failed" && engineStatus === "failed"
-            ? () => refreshBlock(blockStatus.refresh, id)
-            : askAgent;
         const issueProps = {
           issue,
           busy,
-          onRegenerate: retry,
+          onRegenerate: regenerate,
           onDelete: deleteNode,
         };
 
@@ -159,7 +162,6 @@ export function ReactiveView({
                 <ReactiveOutput format="chart" output={output} />
               </div>
               <ReactiveIssueBar {...issueProps} />
-              {sources}
             </>
           );
         }
@@ -176,7 +178,6 @@ export function ReactiveView({
                 <p className={cn("text-quiet", SQUIGGLE)}>{prompt}</p>
               )}
             </ReactiveIssueHover>
-            {sources}
           </>
         );
       }
@@ -197,7 +198,19 @@ export function ReactiveView({
               : "here"
         }
         className={cn("-left-6", isChart && output ? "top-0.5" : "top-2")}
+        onHover={(hovering) => highlight(hovering ? liveSources : [])}
       />
+      {state !== "asking" && (
+        <ReactiveMenu
+          busy={busy}
+          prompt={prompt}
+          sources={chips}
+          onRegenerate={regenerate}
+          onOpenSource={(sourceId) => api.focusBlock(sourceId)}
+          onDelete={deleteNode}
+          onHighlight={highlight}
+        />
+      )}
       {draw()}
     </NodeViewWrapper>
   );

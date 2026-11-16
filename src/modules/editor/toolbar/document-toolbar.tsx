@@ -4,12 +4,7 @@ import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus";
 import { ChevronDown } from "lucide-react";
-import {
-  useCallback,
-  useState,
-  useSyncExternalStore,
-  type ReactElement,
-} from "react";
+import { useCallback, useState, type ReactElement } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,9 +18,6 @@ import { Label } from "@/components/ui/label";
 import {
   Popover,
   PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
@@ -37,9 +29,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import type { EditorApi } from "@/src/modules/editor/api/editor-api";
-import { useBlockStatus } from "@/src/modules/reactivity/block-status-context";
 import { getTarget } from "./get-target";
 import {
   toolbarItems,
@@ -70,7 +60,6 @@ export function DocumentToolbar({
     item: DialogItem;
     context: ItemContext;
   } | null>(null);
-  const blocks = useBlockStatus();
 
   const shouldShow = useCallback<NonNullable<BubbleMenuProps["shouldShow"]>>(
     ({ view, element }) =>
@@ -81,9 +70,6 @@ export function DocumentToolbar({
 
   useEditorState({ editor, selector: ({ editor }) => editor.state });
   const target = getTarget(api);
-  const readStatus = () =>
-    target?.kind === "reactive" ? blocks.statusOf(target.id) : "ready";
-  useSyncExternalStore(blocks.subscribe, readStatus, readStatus);
   const items = target ? (toolbarItems[target.kind] as ToolbarItem[]) : [];
 
   return (
@@ -107,7 +93,7 @@ export function DocumentToolbar({
                 <Item
                   key={i}
                   item={item}
-                  context={{ api, target, blocks }}
+                  context={{ api, target }}
                   layer={layer}
                   openDialog={(item, context) => setDialog({ item, context })}
                 />
@@ -173,9 +159,7 @@ function Item({
               : openDialog(item, context)
           }
         >
-          <item.icon
-            className={cn(button?.isBusy?.(context) && "animate-spin")}
-          />
+          <item.icon />
         </Button>
       </Hint>
     );
@@ -227,31 +211,19 @@ function Item({
         </PopoverTrigger>
       </Hint>
       <PopoverContent container={layer} align="start" className="w-56">
-        {item.type === "settings" ? (
-          item.settings
-            .filter((setting) => setting.isShown?.(context) ?? true)
-            .map((setting) => (
-              <div
-                key={setting.id}
-                className="flex items-center justify-between"
-              >
-                <Label htmlFor={`toolbar-${setting.id}`}>{setting.name}</Label>
-                <Switch
-                  id={`toolbar-${setting.id}`}
-                  size="sm"
-                  checked={setting.isActive(context)}
-                  onCheckedChange={(on) => setting.onToggle(context, on)}
-                />
-              </div>
-            ))
-        ) : (
-          <PopoverHeader>
-            <PopoverTitle>{item.title}</PopoverTitle>
-            {item.lines(context).map((line, i) => (
-              <PopoverDescription key={i}>{line}</PopoverDescription>
-            ))}
-          </PopoverHeader>
-        )}
+        {item.settings
+          .filter((setting) => setting.isShown?.(context) ?? true)
+          .map((setting) => (
+            <div key={setting.id} className="flex items-center justify-between">
+              <Label htmlFor={`toolbar-${setting.id}`}>{setting.name}</Label>
+              <Switch
+                id={`toolbar-${setting.id}`}
+                size="sm"
+                checked={setting.isActive(context)}
+                onCheckedChange={(on) => setting.onToggle(context, on)}
+              />
+            </div>
+          ))}
       </PopoverContent>
     </Popover>
   );

@@ -5,20 +5,24 @@ export type PebbleState = "here" | "working" | "failed";
 export function ReactivePebble({
   state,
   className,
+  onHover,
 }: {
   state: PebbleState;
   className?: string;
+  onHover: (hovering: boolean) => void;
 }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 12 12"
+      onPointerEnter={() => onHover(true)}
+      onPointerLeave={() => onHover(false)}
       className={cn(
-        "pointer-events-none absolute size-3 text-body transition-colors duration-200",
+        "absolute size-3 text-body transition-colors duration-200",
         state === "working" &&
           "animate-spin text-primary [animation-duration:2.4s] motion-reduce:[animation-duration:6s]",
         state === "failed" && "text-destructive",
-        className
+        className,
       )}
     >
       <path

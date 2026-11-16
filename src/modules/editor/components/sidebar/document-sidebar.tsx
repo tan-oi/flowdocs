@@ -55,7 +55,7 @@ export default function DocumentSidebar() {
   ];
   const marker = useActiveMarker(
     activeStatus,
-    order.indexOf(draft ? "draft" : (activeId ?? "")),
+    order.indexOf(draft ? "draft" : activeId ?? "")
   );
   const marks = <Marks {...marker} />;
 
@@ -109,9 +109,7 @@ export default function DocumentSidebar() {
         <div className="relative isolate px-2.5 py-4.5">
           {draft && (
             <SidebarGroup className="mb-5 p-0">
-              <SidebarGroupLabel className="mb-1.5 h-auto px-3 text-[13px] leading-4 text-muted-foreground">
-                Writing
-              </SidebarGroupLabel>
+              <SidebarGroupLabel className="mb-1.5 h-auto px-3 text-[13px] leading-4 text-muted-foreground"></SidebarGroupLabel>
               <SidebarMenu>
                 <SidebarMenuItem className="flex h-8 items-center pr-3 pl-9 text-[14px] text-primary">
                   {marks}
@@ -151,7 +149,7 @@ export default function DocumentSidebar() {
                   {(folded[label] ? docs.filter(isCurrent) : docs).map(row)}
                 </SidebarMenu>
               </SidebarGroup>
-            ),
+            )
           )}
 
           {recentDocuments.length > visible && (

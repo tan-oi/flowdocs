@@ -7,8 +7,6 @@ import {
   Heading3,
   Italic,
   Pilcrow,
-  RefreshCw,
-  ScrollText,
   SlidersHorizontal,
   Table2,
   TextQuote,
@@ -19,13 +17,7 @@ import {
 import type { ComponentType } from "react";
 import { ChartSpecSchema, type ChartSpec } from "@/src/modules/charts/spec";
 import type { EditorApi } from "@/src/modules/editor/api/editor-api";
-import type {
-  Dependency,
-  Mark,
-  TextStyle,
-} from "@/src/modules/editor/api/types";
-import type { BlockStatus } from "@/src/modules/reactivity/block-status-context";
-import { refreshBlock } from "../nodes/reactive/refresh-block";
+import type { Mark, TextStyle } from "@/src/modules/editor/api/types";
 import { ChartDataDialog } from "./chart-data-dialog";
 import type { ToolbarTarget } from "./get-target";
 
@@ -35,7 +27,6 @@ export type TargetKind = Target["kind"];
 export type ItemContext<K extends TargetKind = TargetKind> = {
   api: EditorApi;
   target: Extract<Target, { kind: K }>;
-  blocks: Omit<BlockStatus, "subscribe">;
 };
 
 type Option = { id: string; name: string; icon: LucideIcon };
@@ -63,7 +54,6 @@ export type ToolbarItem<K extends TargetKind = TargetKind> =
       icon: LucideIcon;
       onClick: (context: ItemContext<K>) => void;
       isDisabled?: (context: ItemContext<K>) => boolean;
-      isBusy?: (context: ItemContext<K>) => boolean;
     }
   | {
       type: "menu";
@@ -84,13 +74,6 @@ export type ToolbarItem<K extends TargetKind = TargetKind> =
       icon: LucideIcon;
       // Rendered outside the floating toolbar, which hides as soon as focus moves into the dialog.
       dialog: ComponentType<{ context: ItemContext<K>; onClose: () => void }>;
-    }
-  | {
-      type: "info";
-      label: string;
-      icon: LucideIcon;
-      title: string;
-      lines: (context: ItemContext<K>) => string[];
     }
   | { type: "separator" };
 
@@ -158,22 +141,6 @@ function chartSetting(
   };
 }
 
-function hasLostSource({ api, target }: ItemContext<"reactive">): boolean {
-  const dependencies =
-    (api.getBlockAttrs(target.id)?.dependencies as Dependency[]) ?? [];
-  return dependencies.some(
-    (dependency) => !dependency.external && !api.has(dependency.sourceId),
-  );
-}
-
-function hasOutput({ api, target }: ItemContext<"reactive">): boolean {
-  return Boolean(api.getBlockAttrs(target.id)?.output);
-}
-
-function isRefreshing({ blocks, target }: ItemContext<"reactive">): boolean {
-  return blocks.statusOf(target.id) === "in-flight";
-}
-
 export const toolbarItems: { [K in TargetKind]: ToolbarItem<K>[] } = {
   text: [
     {
@@ -224,33 +191,6 @@ export const toolbarItems: { [K in TargetKind]: ToolbarItem<K>[] } = {
     {
       type: "button",
       label: "Delete chart",
-      icon: Trash2,
-      onClick: ({ api, target }) => api.deleteBlock(target.id),
-    },
-  ],
-  reactive: [
-    {
-      type: "info",
-      label: "Instruction",
-      icon: ScrollText,
-      title: "Instruction",
-      lines: ({ api, target }) => [
-        (api.getBlockAttrs(target.id)?.prompt as string) ?? "",
-      ],
-    },
-    {
-      type: "button",
-      label: "Refresh",
-      icon: RefreshCw,
-      onClick: ({ blocks, target }) => refreshBlock(blocks.refresh, target.id),
-      isDisabled: (context) =>
-        !hasOutput(context) || hasLostSource(context) || isRefreshing(context),
-      isBusy: isRefreshing,
-    },
-    { type: "separator" },
-    {
-      type: "button",
-      label: "Delete reactive block",
       icon: Trash2,
       onClick: ({ api, target }) => api.deleteBlock(target.id),
     },
