@@ -15,14 +15,14 @@ export function hasSuggestion(node: Node): boolean {
   );
 }
 
-export function countSuggestions(doc: Node): number {
-  let count = 0;
+export function suggestedBlockIds(doc: Node): string[] {
+  const ids: string[] = [];
   doc.descendants((node) => {
     if (!node.isTextblock) return;
-    if (hasSuggestion(node)) count++;
+    if (hasSuggestion(node)) ids.push(node.attrs.id);
     return false;
   });
-  return count;
+  return ids;
 }
 
 export function suggestText(
@@ -59,16 +59,38 @@ export function suggestText(
   return true;
 }
 
-export function resolveSuggestions(tr: Transaction, accept: boolean) {
+export function resolveSuggestions(
+  tr: Transaction,
+  accept: boolean,
+  range?: { from: number; to: number }
+) {
+  const from = range?.from ?? 0;
+  const to = range?.to ?? tr.doc.content.size;
   const drop = accept ? SUGGEST_DELETE : SUGGEST_INSERT;
   const keep = accept ? SUGGEST_INSERT : SUGGEST_DELETE;
   const ranges: [number, number][] = [];
-  tr.doc.descendants((node, pos) => {
-    if (node.isInline && node.marks.some((mark) => mark.type.name === drop))
-      ranges.push([pos, pos + node.nodeSize]);
+  const blocks = new Set<number>();
+  tr.doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isInline) return;
+    if (!node.marks.some((mark) => mark.type.name === drop)) return;
+    ranges.push([pos, pos + node.nodeSize]);
+    blocks.add(tr.doc.resolve(pos).before());
   });
-  for (const [from, to] of ranges.reverse()) tr.delete(from, to);
-  tr.removeMark(0, tr.doc.content.size, tr.doc.type.schema.marks[keep]);
+  const steps = tr.steps.length;
+  for (const [start, end] of ranges.reverse()) tr.delete(start, end);
+  tr.removeMark(
+    from,
+    tr.mapping.slice(steps).map(to),
+    tr.doc.type.schema.marks[keep]
+  );
+
+  for (const before of [...blocks].reverse()) {
+    const pos = tr.mapping.slice(steps).map(before);
+    const node = tr.doc.nodeAt(pos);
+    if (!node?.isTextblock || node.content.size > 0) continue;
+    if (tr.doc.resolve(pos).parent.childCount === 1) continue;
+    tr.delete(pos, pos + node.nodeSize);
+  }
 }
 
 // Not node.textContent: leaf nodes add text there, which would put offsets out of line with textPositions.
