@@ -5,41 +5,51 @@ import type { ReactiveFormat } from "../../editor/api/types";
 import type { ModelId } from "../models";
 import { aliasDoc, CURSOR_ALIAS, type DocBlock } from "./alias-doc";
 
-const insertSchema = z.object({
-  action: z.enum(["add", "replace"]),
-  insertAfter: z
-    .string()
-    .nullable()
-    .describe(
-      `add only: the id of the block the new blocks go after, or "${CURSOR_ALIAS}". Null for replace.`
-    ),
-  newBlocks: z
+const generateSchema = z.object({
+  edits: z
     .array(
       z.object({
-        type: z.enum(["heading", "paragraph"]),
-        text: z.string(),
-      })
+        kind: z.enum(["insert", "replace", "delete"]),
+        after: z
+          .string()
+          .nullable()
+          .describe(
+            `insert only: the id of the block the new blocks go after, or "${CURSOR_ALIAS}". Null otherwise.`,
+          ),
+        blocks: z
+          .array(
+            z.object({
+              type: z.enum(["heading", "paragraph"]),
+              text: z.string(),
+            }),
+          )
+          .max(5)
+          .describe(
+            "insert only: the blocks to write, in order. Empty otherwise.",
+          ),
+        id: z
+          .string()
+          .nullable()
+          .describe(
+            "replace and delete: the id of the one paragraph or heading to rewrite or remove. Null for insert.",
+          ),
+        text: z
+          .string()
+          .nullable()
+          .describe(
+            "replace only: that block's full new text. Null otherwise.",
+          ),
+      }),
     )
-    .max(5)
-    .describe("add only: the blocks to write, in order. Empty for replace."),
-  rewriteId: z
-    .string()
-    .nullable()
-    .describe(
-      "replace only: the id of the one paragraph or heading to rewrite. Null for add."
-    ),
-  rewrittenText: z
-    .string()
-    .nullable()
-    .describe("replace only: that block's full new text. Null for add."),
+    .min(1),
 });
 
-type InsertAnswer = z.infer<typeof insertSchema>;
+type GenerateAnswer = z.infer<typeof generateSchema>;
+type Edit = GenerateAnswer["edits"][number];
 type Aliases = ReturnType<typeof aliasDoc>;
 
-const REWRITABLE = new Set(["paragraph", "heading"]);
+const EDITABLE_BLOCK_TYPES = new Set(["paragraph", "heading"]);
 
-// Rule 3 lives in the shape: any number of normal blocks (b ids) plus at most one reactive block (an r id).
 const sourcesSchema = z.object({
   blockIds: z.array(z.string().regex(/^b\d+$/)),
   reactiveId: z
@@ -79,10 +89,11 @@ const INSTRUCTIONS = [
 const refreshTextSchema = reactiveTextSchema.omit({ sources: true });
 const refreshChartSchema = reactiveChartSchema.omit({ sources: true });
 
-export type InsertBlock = InsertAnswer["newBlocks"][number];
-export type InsertResult =
-  | { action: "add"; afterId: string | null; blocks: InsertBlock[] }
-  | { action: "replace"; targetId: string; text: string };
+export type GeneratedBlock = Edit["blocks"][number];
+export type GenerateEdit =
+  | { kind: "insert"; afterId: string | null; blocks: GeneratedBlock[] }
+  | { kind: "replace"; targetId: string; text: string }
+  | { kind: "delete"; targetId: string };
 export type ReactiveResult = { output: string; sourceIds: string[] };
 export type RefreshResult = { output: string };
 export type Access = { apiKey: string; model: ModelId };
@@ -100,7 +111,7 @@ async function ask<T extends z.ZodType>(
   access: Access,
   message: string,
   schema: T,
-  effort: "low" | "medium" = "low"
+  effort: "low" | "medium" = "low",
 ): Promise<z.infer<T>> {
   const result = await agentFor(access).generate(message, {
     structuredOutput: { schema },
@@ -109,59 +120,77 @@ async function ask<T extends z.ZodType>(
   return result.object as z.infer<T>;
 }
 
-export async function writeBlocks(
+export async function generateEdits(
   access: Access,
   prompt: string,
-  snapshot: DocBlock[]
-): Promise<InsertResult> {
+  snapshot: DocBlock[],
+): Promise<GenerateEdit[]> {
   const { doc, toId, typeOf } = aliasDoc(snapshot);
   const message =
     `Request: ${prompt}\n\n` +
     `Document:\n${doc}\n\n` +
-    `Choose one action.\n` +
-    `- add: write new blocks. Set insertAfter to the id of the block they go after, or "${CURSOR_ALIAS}" for where the user is writing (the usual choice). ` +
-    `Leave rewriteId and rewrittenText null.\n` +
+    `Answer with one or more edits, one per place in the document. Use as few as the request needs.\n` +
+    `- insert: write new blocks. Set after to the id of the block they go after, or "${CURSOR_ALIAS}" for where the user is writing (the usual choice), ` +
+    `and put the new blocks in blocks. Leave id and text null.\n` +
     `- replace: when the request asks to change, fix, shorten or rewrite something already in the document. ` +
-    `Set rewriteId to that one paragraph or heading (a b id) and rewrittenText to its full new text: copy every part that should stay ` +
-    `word for word and change only what the request asks. Leave insertAfter null and newBlocks empty.`;
-  const answer = await ask(access, message, insertSchema);
-  return answer.action === "replace"
-    ? toReplace(answer, { doc, toId, typeOf })
-    : toAdd(answer, { doc, toId, typeOf });
+    `Set id to that one paragraph or heading (a b id) and text to its full new text: copy every part that should stay ` +
+    `word for word and change only what the request asks. Leave after null and blocks empty.\n` +
+    `- delete: when the request asks to remove a whole paragraph or heading. Set id to that block (a b id). ` +
+    `Leave after and text null and blocks empty. To remove only part of a block, use replace.\n` +
+    `A heading or title is always its own block: an insert edit with a block of type heading. ` +
+    `Never put a heading inside a paragraph's text, and never use line breaks in text: one block is one paragraph or one heading.\n` +
+    `To write in two places, use two insert edits. To change or remove two blocks, use one edit for each. ` +
+    `Never replace or delete the same block twice.`;
+  const answer = await ask(access, message, generateSchema);
+  const aliases = { doc, toId, typeOf };
+  const edits = answer.edits.map((edit) =>
+    edit.kind === "insert"
+      ? toInsert(edit, aliases)
+      : edit.kind === "replace"
+        ? toReplace(edit, aliases)
+        : { kind: "delete" as const, targetId: targetOf(edit, aliases) },
+  );
+  const changed = edits.flatMap((edit) =>
+    edit.kind === "insert" ? [] : edit.targetId,
+  );
+  if (new Set(changed).size !== changed.length)
+    throw new Error("The agent changed the same block twice");
+  return edits;
 }
 
-function toReplace(
-  { rewriteId, rewrittenText }: InsertAnswer,
-  { toId, typeOf }: Aliases
-): InsertResult {
-  const targetId = rewriteId && toId(rewriteId);
-  if (!rewriteId || !targetId)
+function targetOf({ id }: Edit, { toId, typeOf }: Aliases): string {
+  const targetId = id && toId(id);
+  if (!id || !targetId)
     throw new Error("The agent picked a block that isn't in the document");
-  if (!REWRITABLE.has(typeOf(rewriteId) ?? ""))
-    throw new Error("Only paragraphs and headings can be rewritten");
-  const text = withoutIds(rewrittenText ?? "");
-  if (!text) throw new Error("The agent returned no text");
-  return { action: "replace", targetId, text };
+  if (!EDITABLE_BLOCK_TYPES.has(typeOf(id) ?? ""))
+    throw new Error("Only paragraphs and headings can be rewritten or removed");
+  return targetId;
 }
 
-function toAdd(
-  { insertAfter, newBlocks }: InsertAnswer,
-  { toId }: Aliases
-): InsertResult {
+function toReplace(edit: Edit, aliases: Aliases): GenerateEdit {
+  const targetId = targetOf(edit, aliases);
+  const text = withoutIds(edit.text ?? "");
+  if (!text) throw new Error("The agent returned no text");
+  return { kind: "replace", targetId, text };
+}
+
+function toInsert(
+  { after, blocks: newBlocks }: Edit,
+  { toId }: Aliases,
+): GenerateEdit {
   const blocks = newBlocks
     .map((block) => ({ ...block, text: withoutIds(block.text) }))
     .filter((block) => block.text);
   if (blocks.length === 0) throw new Error("The agent returned no text");
-  const afterId =
-    insertAfter && insertAfter !== CURSOR_ALIAS ? toId(insertAfter) : null;
-  return { action: "add", afterId, blocks };
+  const afterId = after && after !== CURSOR_ALIAS ? toId(after) : null;
+  return { kind: "insert", afterId, blocks };
 }
 
 export async function writeReactive(
   access: Access,
   prompt: string,
   format: ReactiveFormat,
-  snapshot: DocBlock[]
+  snapshot: DocBlock[],
 ): Promise<ReactiveResult> {
   const { doc, toId } = aliasDoc(snapshot);
   const message =
@@ -185,7 +214,7 @@ export async function writeReactive(
     access,
     message,
     reactiveChartSchema,
-    "medium"
+    "medium",
   );
   return { output: toChartOutput(chart), sourceIds: toIds(sources) };
 }
@@ -195,7 +224,7 @@ export async function refreshReactive(
   prompt: string,
   format: ReactiveFormat,
   sources: DocBlock[],
-  previousOutput: string
+  previousOutput: string,
 ): Promise<RefreshResult> {
   const { doc } = aliasDoc(sources);
   const message =
@@ -203,7 +232,7 @@ export async function refreshReactive(
     `Its sources, as they are now:\n${doc}\n\n` +
     `What the block said before, written from older versions of those sources:\n${describePrevious(
       format,
-      previousOutput
+      previousOutput,
     )}\n\n` +
     `Update it so it matches the sources now. Keep the same form, length and tone, and change only what the new sources require.`;
 
@@ -247,7 +276,7 @@ function describePrevious(format: ReactiveFormat, output: string): string {
       } catch {
         return null;
       }
-    })()
+    })(),
   );
   if (!spec.success) return "(nothing yet)";
   return JSON.stringify({

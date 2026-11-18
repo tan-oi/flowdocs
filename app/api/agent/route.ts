@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   refreshReactive,
-  writeBlocks,
+  generateEdits,
   writeReactive,
 } from "@/src/modules/agent/server/agent";
 import { KEY_HEADER, MODEL_HEADER } from "@/src/modules/agent/api-key";
@@ -20,7 +20,7 @@ const snapshot = z.array(
 );
 
 const agentRequest = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("insert"), prompt, snapshot }),
+  z.object({ mode: z.literal("generate"), prompt, snapshot }),
   z.object({
     mode: z.literal("reactive"),
     prompt,
@@ -62,8 +62,8 @@ export async function POST(request: Request) {
   try {
     const body = input.data;
     const data =
-      body.mode === "insert"
-        ? await writeBlocks(access, body.prompt, body.snapshot)
+      body.mode === "generate"
+        ? await generateEdits(access, body.prompt, body.snapshot)
         : body.mode === "reactive"
           ? await writeReactive(access, body.prompt, body.format, body.snapshot)
           : await refreshReactive(

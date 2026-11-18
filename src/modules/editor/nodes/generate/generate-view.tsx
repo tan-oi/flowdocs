@@ -3,7 +3,7 @@ import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { RefreshCw, Trash2 } from "lucide-react";
 import { SaveDot } from "@/components/flow/save-dot";
 import { Button } from "@/components/ui/button";
-import { startInsert } from "@/src/modules/agent/start";
+import { runGenerateBlock } from "@/src/modules/agent/start";
 import { useEditorApiContext } from "../../api/editor-api-context";
 import { BlockPrompt } from "../shared/block-prompt";
 import { moveCaret } from "../shared/move-caret";
@@ -22,10 +22,10 @@ export function GenerateView({
   const write = async (text: string) => {
     setError("");
     try {
-      await startInsert(api, id, text);
+      await runGenerateBlock(api, id, text);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Something went wrong. Try again."
+        err instanceof Error ? err.message : "Something went wrong. Try again.",
       );
     }
   };
