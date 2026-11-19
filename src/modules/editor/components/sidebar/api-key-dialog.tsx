@@ -87,7 +87,7 @@ export function ApiKeyDialog() {
             <DialogTitle>Your OpenRouter key</DialogTitle>
             <DialogDescription>
               The agent runs on your own OpenRouter key. It stays in this
-              browser and is only sent with agent requests.
+              browser. The app sends it only with agent requests.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">

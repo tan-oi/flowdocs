@@ -83,14 +83,9 @@ export default function DocumentSidebar() {
           <div className="grid size-7.5 place-items-center rounded-[9px] bg-orange-soft text-[13px] font-medium text-primary shadow-raised">
             F
           </div>
-          <div className="min-w-0">
-            <strong className="block text-[14px] leading-4.5 font-medium tracking-[-0.015em] text-foreground">
-              Flowdocs
-            </strong>
-            <span className="text-[12px] leading-4 text-muted-foreground">
-              Personal workspace
-            </span>
-          </div>
+          <strong className="min-w-0 text-[14px] leading-4.5 font-medium tracking-[-0.015em] text-foreground">
+            Flowdocs
+          </strong>
         </div>
         <div className="border-b border-border/70 px-2.5 pb-3.5">
           <Button

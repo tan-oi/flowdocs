@@ -24,7 +24,7 @@
   --accent-foreground: oklch(0.92 0.003 55);
   --muted-foreground: oklch(0.66 0.006 55);
   --body: oklch(0.76 0.006 55);
-  --quiet: oklch(0.56 0.006 55);
+  --quiet: oklch(0.62 0.006 55);
 
   --primary: oklch(0.74 0.165 52);
   --primary-foreground: oklch(0.16 0.002 55);

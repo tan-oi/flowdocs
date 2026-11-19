@@ -86,6 +86,9 @@ const INSTRUCTIONS = [
   "Never mention block ids (like b2 or r1) or list your sources in the text you write.",
 ].join("\n");
 
+const REACTIVE_RULE =
+  "If the document does not contain what the instruction asks for, say so in one plain sentence. Never describe this block, its layout, or how it updates.";
+
 const refreshTextSchema = reactiveTextSchema.omit({ sources: true });
 const refreshChartSchema = reactiveChartSchema.omit({ sources: true });
 
@@ -197,7 +200,8 @@ export async function writeReactive(
     `Instruction for a block that keeps itself up to date: ${prompt}\n\n` +
     `Document:\n${doc}\n\n` +
     `Base the content only on the document. In sources, list the normal blocks you used in blockIds (b ids, like b2), ` +
-    `and set reactiveId to the one reactive block you used (an r id, like r1), or null. Use at most one reactive block.`;
+    `and set reactiveId to the one reactive block you used (an r id, like r1), or null. Use at most one reactive block.\n` +
+    REACTIVE_RULE;
   const toIds = ({ blockIds, reactiveId }: z.infer<typeof sourcesSchema>) => {
     const aliases = reactiveId ? [...blockIds, reactiveId] : blockIds;
     return [...new Set(aliases.flatMap((alias) => toId(alias) ?? []))];
@@ -205,9 +209,7 @@ export async function writeReactive(
 
   if (format === "text") {
     const { output, sources } = await ask(access, message, reactiveTextSchema);
-    const text = withoutIds(output);
-    if (!text) throw new Error("The agent returned no text");
-    return { output: text, sourceIds: toIds(sources) };
+    return { output: reactiveText(output), sourceIds: toIds(sources) };
   }
 
   const { chart, sources } = await ask(
@@ -234,13 +236,12 @@ export async function refreshReactive(
       format,
       previousOutput,
     )}\n\n` +
-    `Update it so it matches the sources now. Keep the same form, length and tone, and change only what the new sources require.`;
+    `Update it so it matches the sources now. Keep the same form, length and tone, and change only what the new sources require.\n` +
+    REACTIVE_RULE;
 
   if (format === "text") {
     const { output } = await ask(access, message, refreshTextSchema);
-    const text = withoutIds(output);
-    if (!text) throw new Error("The agent returned no text");
-    return { output: text };
+    return { output: reactiveText(output) };
   }
 
   const { chart } = await ask(access, message, refreshChartSchema, "medium");
@@ -295,4 +296,10 @@ function withoutIds(output: string): string {
     .replace(/^\s*source\s*ids?\s*:.*$/gim, "")
     .replace(/\s*[[(]\s*[br]\d+(?:\s*,\s*[br]\d+)*\s*[\])]/g, "")
     .trim();
+}
+
+function reactiveText(output: string): string {
+  const text = withoutIds(output.replace(/^\s*sources?\s*:.*$/gim, ""));
+  if (!text) throw new Error("The agent returned no text");
+  return text;
 }
