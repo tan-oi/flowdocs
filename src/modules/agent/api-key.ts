@@ -5,6 +5,21 @@ export const MODEL_HEADER = "x-openrouter-model";
 const STORAGE_KEY = "flowdocs.openrouter-key";
 const MODEL_STORAGE_KEY = "flowdocs.openrouter-model";
 
+const listeners = new Set<() => void>();
+
+export function subscribeAgentSettings(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function notify() {
+  listeners.forEach((listener) => listener());
+}
+
 export function readApiKey(): string {
   try {
     return localStorage.getItem(STORAGE_KEY) ?? "";
@@ -18,6 +33,7 @@ export function saveApiKey(key: string) {
     if (key) localStorage.setItem(STORAGE_KEY, key);
     else localStorage.removeItem(STORAGE_KEY);
   } catch {}
+  notify();
 }
 
 export function readModel(): ModelId {
@@ -32,4 +48,5 @@ export function saveModel(model: ModelId) {
   try {
     localStorage.setItem(MODEL_STORAGE_KEY, model);
   } catch {}
+  notify();
 }

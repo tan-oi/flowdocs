@@ -36,7 +36,13 @@ import {
   type ModelId,
 } from "@/src/modules/agent/models";
 
-export function ApiKeyDialog() {
+export function ApiKeyDialog({
+  trigger,
+  children,
+}: {
+  trigger?: React.ReactElement;
+  children?: React.ReactNode;
+} = {}) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [saved, setSaved] = useState(false);
@@ -65,15 +71,17 @@ export function ApiKeyDialog() {
     >
       <DialogTrigger
         render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="OpenRouter key"
-            className="text-quiet hover:text-foreground"
-          />
+          trigger ?? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="OpenRouter key"
+              className="text-quiet hover:text-foreground"
+            />
+          )
         }
       >
-        <KeyRound />
+        {children ?? <KeyRound />}
       </DialogTrigger>
       <DialogContent>
         <form

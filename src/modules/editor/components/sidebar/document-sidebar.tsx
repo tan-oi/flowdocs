@@ -12,29 +12,18 @@ import {
   SidebarHeader,
   SidebarMenu,
   SidebarMenuItem,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { Wordmark } from "@/components/flow/wordmark";
 import { Marks, useActiveMarker } from "@/components/flow/active-marker";
-import type { SaveStatus } from "@/components/flow/save-dot";
 import type { DocMeta } from "@/src/modules/documents/documents-manager/document.manager";
 import { useDocumentManagerSnapshot } from "@/src/modules/documents/documents-manager/document-manager-provider";
 import { groupDocuments } from "./document-groups";
-import { ApiKeyDialog } from "./api-key-dialog";
+import { KeyStatus } from "./key-status";
 import { DocumentRow } from "./document-row";
 
 const PAGE = 20;
-
-const footerText: Record<SaveStatus, string> = {
-  saved: "Saved",
-  unsaved: "Editing",
-  saving: "Saving",
-  creating: "Saving",
-  retrying: "Retrying",
-  error: "Not saved",
-  conflict: "Changed elsewhere. Not saved",
-  deleted: "Deleted elsewhere. Not saved",
-  paused: "",
-};
 
 export default function DocumentSidebar() {
   const { recentDocuments, activeRepository, repositories, loaded } =
@@ -80,12 +69,11 @@ export default function DocumentSidebar() {
     >
       <SidebarHeader className="gap-0 p-0">
         <div className="flex items-center gap-2.5 px-4.5 pt-5 pb-4.5">
-          <div className="grid size-7.5 place-items-center rounded-[9px] bg-orange-soft text-[13px] font-medium text-primary shadow-raised">
-            F
-          </div>
-          <strong className="min-w-0 text-[14px] leading-4.5 font-medium tracking-[-0.015em] text-foreground">
-            Flowdocs
-          </strong>
+          <Wordmark className="min-w-0 flex-1 text-[15px] leading-4.5" />
+          <SidebarTrigger
+            title="Sidebar ⌘B"
+            className="text-quiet hover:text-foreground"
+          />
         </div>
         <div className="border-b border-border/70 px-2.5 pb-3.5">
           <Button
@@ -104,7 +92,9 @@ export default function DocumentSidebar() {
         <div className="relative isolate px-2.5 py-4.5">
           {draft && (
             <SidebarGroup className="mb-5 p-0">
-              <SidebarGroupLabel className="mb-1.5 h-auto px-3 text-[13px] leading-4 text-muted-foreground"></SidebarGroupLabel>
+              <SidebarGroupLabel className="mb-1.5 h-auto px-3 text-[13px] leading-4 text-muted-foreground">
+                Draft
+              </SidebarGroupLabel>
               <SidebarMenu>
                 <SidebarMenuItem className="flex h-8 items-center pr-3 pl-9 text-[14px] text-primary">
                   {marks}
@@ -164,11 +154,8 @@ export default function DocumentSidebar() {
         </div>
       </SidebarContent>
 
-      <SidebarFooter className="flex-row items-center justify-between border-t border-border/70 py-2 pr-3 pl-5 text-[11px] text-quiet">
-        <span role="status">
-          {activeStatus ? footerText[activeStatus] : ""}
-        </span>
-        <ApiKeyDialog />
+      <SidebarFooter className="border-t border-border/70 p-2.5">
+        <KeyStatus />
       </SidebarFooter>
     </Sidebar>
   );
