@@ -27,6 +27,7 @@ export function normalize(doc: Node, cursorId?: string): Block[] {
       return false;
     }
     if (node.type.name === "chart" && id) {
+      if (node.attrs.suggested) return false;
       blocks.push({
         id,
         kind: "text",

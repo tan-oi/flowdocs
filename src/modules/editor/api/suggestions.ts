@@ -11,13 +11,17 @@ const SUGGESTION_MARKS = new Set([SUGGEST_INSERT, SUGGEST_DELETE]);
 export function hasSuggestion(node: Node): boolean {
   const { marks } = node.type.schema;
   return [SUGGEST_INSERT, SUGGEST_DELETE].some((name) =>
-    node.rangeHasMark(0, node.content.size, marks[name])
+    node.rangeHasMark(0, node.content.size, marks[name]),
   );
 }
 
 export function suggestedBlockIds(doc: Node): string[] {
   const ids: string[] = [];
   doc.descendants((node) => {
+    if (node.attrs.suggested) {
+      ids.push(node.attrs.id);
+      return false;
+    }
     if (!node.isTextblock) return;
     if (hasSuggestion(node)) ids.push(node.attrs.id);
     return false;
@@ -29,7 +33,7 @@ export function suggestText(
   tr: Transaction,
   node: Node,
   pos: number,
-  after: string
+  after: string,
 ): boolean {
   const before = plainText(node);
   const changes = mergeChanges(diffWordsWithSpace(before, after));
@@ -62,7 +66,7 @@ export function suggestText(
 export function resolveSuggestions(
   tr: Transaction,
   accept: boolean,
-  range?: { from: number; to: number }
+  range?: { from: number; to: number },
 ) {
   const from = range?.from ?? 0;
   const to = range?.to ?? tr.doc.content.size;
@@ -70,7 +74,12 @@ export function resolveSuggestions(
   const keep = accept ? SUGGEST_INSERT : SUGGEST_DELETE;
   const ranges: [number, number][] = [];
   const blocks = new Set<number>();
+  const suggestedNodes: number[] = [];
   tr.doc.nodesBetween(from, to, (node, pos) => {
+    if (node.attrs.suggested) {
+      suggestedNodes.push(pos);
+      return false;
+    }
     if (!node.isInline) return;
     if (!node.marks.some((mark) => mark.type.name === drop)) return;
     ranges.push([pos, pos + node.nodeSize]);
@@ -81,7 +90,7 @@ export function resolveSuggestions(
   tr.removeMark(
     from,
     tr.mapping.slice(steps).map(to),
-    tr.doc.type.schema.marks[keep]
+    tr.doc.type.schema.marks[keep],
   );
 
   for (const before of [...blocks].reverse()) {
@@ -90,6 +99,17 @@ export function resolveSuggestions(
     if (!node?.isTextblock || node.content.size > 0) continue;
     if (tr.doc.resolve(pos).parent.childCount === 1) continue;
     tr.delete(pos, pos + node.nodeSize);
+  }
+
+  for (const before of suggestedNodes.toReversed()) {
+    const pos = tr.mapping.slice(steps).map(before);
+    const node = tr.doc.nodeAt(pos);
+    if (!node) continue;
+    if (accept) {
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, suggested: false });
+    } else {
+      tr.delete(pos, pos + node.nodeSize);
+    }
   }
 }
 

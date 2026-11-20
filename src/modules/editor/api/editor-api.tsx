@@ -157,7 +157,7 @@ export class EditorApi {
       accept,
       found
         ? { from: found.pos, to: found.pos + found.node.nodeSize }
-        : undefined,
+        : undefined
     );
     if (tr.docChanged) this.#dispatch(tr);
   }
@@ -167,7 +167,7 @@ export class EditorApi {
     if (!found) return false;
     const tr = this.#editor.state.tr.delete(
       found.pos,
-      found.pos + found.node.nodeSize,
+      found.pos + found.node.nodeSize
     );
     this.#dispatch(tr);
     return true;
@@ -176,13 +176,13 @@ export class EditorApi {
   insertBlock(
     afterId: string | null,
     block: NewBlock,
-    { suggested = false }: { suggested?: boolean } = {},
+    { suggested = false }: { suggested?: boolean } = {}
   ): string | null {
     const node = this.#buildNode(block, suggested);
     if (!node) return null;
     const tr = this.#editor.state.tr.insert(
       this.#insertPosition(afterId),
-      node,
+      node
     );
     this.#dispatch(tr);
     return node.attrs.id;
@@ -198,7 +198,7 @@ export class EditorApi {
     const tr = this.#editor.state.tr.replaceWith(
       found.pos,
       found.pos + found.node.nodeSize,
-      nodes,
+      nodes
     );
     this.#dispatch(tr);
     return true;
@@ -206,7 +206,7 @@ export class EditorApi {
 
   insertReactiveBlock(
     afterId: string | null,
-    { format, prompt }: { format: ReactiveFormat; prompt: string },
+    { format, prompt }: { format: ReactiveFormat; prompt: string }
   ): string | null {
     return this.insertBlock(afterId, {
       type: "reactive",
@@ -222,7 +222,7 @@ export class EditorApi {
       .filter(
         (source) =>
           source.external ||
-          (source.sourceId !== id && existing.has(source.sourceId)),
+          (source.sourceId !== id && existing.has(source.sourceId))
       )
       .map((source) => ({ ...source, lastUsedText: "", lastUsedHash: "" }));
     const tr = this.#editor.state.tr.setNodeMarkup(found.pos, undefined, {
@@ -235,7 +235,7 @@ export class EditorApi {
 
   applyGeneration(
     id: string,
-    { output, dependencies }: { output: string; dependencies: Dependency[] },
+    { output, dependencies }: { output: string; dependencies: Dependency[] }
   ): boolean {
     const found = this.#findReactive(id);
     if (!found) return false;
@@ -252,10 +252,15 @@ export class EditorApi {
 
   #buildNode(block: NewBlock, suggested = false): Node | null {
     const marks = suggested ? [{ type: SUGGEST_INSERT }] : undefined;
+    const nodeSuggested = suggested && block.type === "chart";
     try {
       const node = this.#editor.schema.nodeFromJSON({
         type: block.type,
-        attrs: { ...block.attrs, id: crypto.randomUUID() },
+        attrs: {
+          ...block.attrs,
+          id: crypto.randomUUID(),
+          ...(nodeSuggested && { suggested: true }),
+        },
         content: block.text
           ? [{ type: "text", text: block.text, marks }]
           : undefined,

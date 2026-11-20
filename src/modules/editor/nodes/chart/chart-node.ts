@@ -11,8 +11,17 @@ export const ChartNode = Node.create({
     return {
       spec: {
         default: null,
-        parseHTML: (element) => JSON.parse(element.getAttribute("data-spec") ?? "null"),
-        renderHTML: (attributes) => ({ "data-spec": JSON.stringify(attributes.spec) }),
+        parseHTML: (element) =>
+          JSON.parse(element.getAttribute("data-spec") ?? "null"),
+        renderHTML: (attributes) => ({
+          "data-spec": JSON.stringify(attributes.spec),
+        }),
+      },
+      suggested: {
+        default: false,
+        parseHTML: (element) => element.hasAttribute("data-suggested"),
+        renderHTML: (attributes) =>
+          attributes.suggested ? { "data-suggested": "" } : {},
       },
     };
   },

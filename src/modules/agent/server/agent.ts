@@ -1,10 +1,39 @@
 import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
-import { ChartSpecSchema } from "../../charts/spec";
+import { ChartSpec, ChartSpecSchema } from "../../charts/spec";
 import type { ReactiveFormat } from "../../editor/api/types";
 import type { ModelId } from "../models";
 import { aliasDoc, CURSOR_ALIAS, type DocBlock } from "./alias-doc";
-
+const chartSchema = z.object({
+  type: z
+    .enum(["bar", "line", "donut"])
+    .describe(
+      "If the request names a chart type, use it. Otherwise pick by the data: bar compares categories, line shows change over time, donut shows parts of a whole (one series only)."
+    ),
+  series: z
+    .array(z.object({ label: z.string() }))
+    .min(1)
+    .max(5)
+    .describe(
+      "What is measured, one entry per measure. Example: [Units], or [2024, 2025] to compare two years."
+    ),
+  rows: z
+    .array(
+      z.object({
+        label: z.string().describe("The category on the axis, e.g. North."),
+        values: z
+          .array(z.number())
+          .describe(
+            "One number per series, in the same order as series. Example: [120] for one series, [120, 140] for two."
+          ),
+      })
+    )
+    .min(1)
+    .max(20)
+    .describe(
+      "One entry per category on the axis. Example: North, South, West."
+    ),
+});
 const generateSchema = z.object({
   edits: z
     .array(
@@ -14,32 +43,44 @@ const generateSchema = z.object({
           .string()
           .nullable()
           .describe(
-            `insert only: the id of the block the new blocks go after, or "${CURSOR_ALIAS}". Null otherwise.`,
+            `insert only: the id of the block the new blocks go after, or "${CURSOR_ALIAS}". Null otherwise.`
           ),
         blocks: z
           .array(
             z.object({
-              type: z.enum(["heading", "paragraph"]),
-              text: z.string(),
-            }),
+              type: z
+                .enum(["heading", "paragraph", "chart"])
+                .describe("What kind of block this is."),
+              text: z
+                .string()
+                .nullable()
+                .describe(
+                  "heading and paragraph only: the block's text. Null for chart."
+                ),
+              chart: chartSchema
+                .nullable()
+                .describe(
+                  "chart only: the chart to draw. Null for heading and paragraph."
+                ),
+            })
           )
           .max(5)
           .describe(
-            "insert only: the blocks to write, in order. Empty otherwise.",
+            "insert only: the blocks to write, in order. Empty otherwise."
           ),
         id: z
           .string()
           .nullable()
           .describe(
-            "replace and delete: the id of the one paragraph or heading to rewrite or remove. Null for insert.",
+            "replace and delete: the id of the one paragraph or heading to rewrite or remove. Null for insert."
           ),
         text: z
           .string()
           .nullable()
           .describe(
-            "replace only: that block's full new text. Null otherwise.",
+            "replace only: that block's full new text. Null otherwise."
           ),
-      }),
+      })
     )
     .min(1),
 });
@@ -63,20 +104,9 @@ const reactiveTextSchema = z.object({
   sources: sourcesSchema,
 });
 
-// A slim chart shape for the AI; ids, version and options are filled in by us, so it can't get them wrong.
 const reactiveChartSchema = z.object({
   sources: sourcesSchema,
-  chart: z.object({
-    type: z.enum(["bar", "line", "donut"]),
-    series: z
-      .array(z.object({ label: z.string() }))
-      .min(1)
-      .max(5),
-    rows: z
-      .array(z.object({ label: z.string(), values: z.array(z.number()) }))
-      .min(1)
-      .max(20),
-  }),
+  chart: chartSchema,
 });
 
 const INSTRUCTIONS = [
@@ -92,7 +122,9 @@ const REACTIVE_RULE =
 const refreshTextSchema = reactiveTextSchema.omit({ sources: true });
 const refreshChartSchema = reactiveChartSchema.omit({ sources: true });
 
-export type GeneratedBlock = Edit["blocks"][number];
+export type GeneratedBlock =
+  | { type: "heading" | "paragraph"; text: string }
+  | { type: "chart"; spec: ChartSpec };
 export type GenerateEdit =
   | { kind: "insert"; afterId: string | null; blocks: GeneratedBlock[] }
   | { kind: "replace"; targetId: string; text: string }
@@ -114,7 +146,7 @@ async function ask<T extends z.ZodType>(
   access: Access,
   message: string,
   schema: T,
-  effort: "low" | "medium" = "low",
+  effort: "low" | "medium" = "low"
 ): Promise<z.infer<T>> {
   const result = await agentFor(access).generate(message, {
     structuredOutput: { schema },
@@ -126,7 +158,7 @@ async function ask<T extends z.ZodType>(
 export async function generateEdits(
   access: Access,
   prompt: string,
-  snapshot: DocBlock[],
+  snapshot: DocBlock[]
 ): Promise<GenerateEdit[]> {
   const { doc, toId, typeOf } = aliasDoc(snapshot);
   const message =
@@ -142,6 +174,8 @@ export async function generateEdits(
     `Leave after and text null and blocks empty. To remove only part of a block, use replace.\n` +
     `A heading or title is always its own block: an insert edit with a block of type heading. ` +
     `Never put a heading inside a paragraph's text, and never use line breaks in text: one block is one paragraph or one heading.\n` +
+    `A chart is its own block too: a block of type chart with chart filled in and text null. Use one when the request asks for a chart or graph, ` +
+    `and take every number from the document or the request.\n` +
     `To write in two places, use two insert edits. To change or remove two blocks, use one edit for each. ` +
     `Never replace or delete the same block twice.`;
   const answer = await ask(access, message, generateSchema);
@@ -150,11 +184,11 @@ export async function generateEdits(
     edit.kind === "insert"
       ? toInsert(edit, aliases)
       : edit.kind === "replace"
-        ? toReplace(edit, aliases)
-        : { kind: "delete" as const, targetId: targetOf(edit, aliases) },
+      ? toReplace(edit, aliases)
+      : { kind: "delete" as const, targetId: targetOf(edit, aliases) }
   );
   const changed = edits.flatMap((edit) =>
-    edit.kind === "insert" ? [] : edit.targetId,
+    edit.kind === "insert" ? [] : edit.targetId
   );
   if (new Set(changed).size !== changed.length)
     throw new Error("The agent changed the same block twice");
@@ -179,11 +213,16 @@ function toReplace(edit: Edit, aliases: Aliases): GenerateEdit {
 
 function toInsert(
   { after, blocks: newBlocks }: Edit,
-  { toId }: Aliases,
+  { toId }: Aliases
 ): GenerateEdit {
-  const blocks = newBlocks
-    .map((block) => ({ ...block, text: withoutIds(block.text) }))
-    .filter((block) => block.text);
+  const blocks = newBlocks.flatMap((block): GeneratedBlock[] => {
+    if (block.type === "chart")
+      return block.chart
+        ? [{ type: "chart", spec: toChartOutput(block.chart) }]
+        : [];
+    const text = withoutIds(block.text ?? "");
+    return text ? [{ type: block.type, text }] : [];
+  });
   if (blocks.length === 0) throw new Error("The agent returned no text");
   const afterId = after && after !== CURSOR_ALIAS ? toId(after) : null;
   return { kind: "insert", afterId, blocks };
@@ -193,7 +232,7 @@ export async function writeReactive(
   access: Access,
   prompt: string,
   format: ReactiveFormat,
-  snapshot: DocBlock[],
+  snapshot: DocBlock[]
 ): Promise<ReactiveResult> {
   const { doc, toId } = aliasDoc(snapshot);
   const message =
@@ -216,9 +255,12 @@ export async function writeReactive(
     access,
     message,
     reactiveChartSchema,
-    "medium",
+    "medium"
   );
-  return { output: toChartOutput(chart), sourceIds: toIds(sources) };
+  return {
+    output: JSON.stringify(toChartOutput(chart)),
+    sourceIds: toIds(sources),
+  };
 }
 
 export async function refreshReactive(
@@ -226,7 +268,7 @@ export async function refreshReactive(
   prompt: string,
   format: ReactiveFormat,
   sources: DocBlock[],
-  previousOutput: string,
+  previousOutput: string
 ): Promise<RefreshResult> {
   const { doc } = aliasDoc(sources);
   const message =
@@ -234,7 +276,7 @@ export async function refreshReactive(
     `Its sources, as they are now:\n${doc}\n\n` +
     `What the block said before, written from older versions of those sources:\n${describePrevious(
       format,
-      previousOutput,
+      previousOutput
     )}\n\n` +
     `Update it so it matches the sources now. Keep the same form, length and tone, and change only what the new sources require.\n` +
     REACTIVE_RULE;
@@ -245,12 +287,12 @@ export async function refreshReactive(
   }
 
   const { chart } = await ask(access, message, refreshChartSchema, "medium");
-  return { output: toChartOutput(chart) };
+  return { output: JSON.stringify(toChartOutput(chart)) };
 }
 
-type AgentChart = z.infer<typeof reactiveChartSchema>["chart"];
+type AgentChart = z.infer<typeof chartSchema>;
 
-function toChartOutput(chart: AgentChart): string {
+function toChartOutput(chart: AgentChart): ChartSpec {
   const spec = ChartSpecSchema.safeParse({
     version: 1,
     type: chart.type,
@@ -265,7 +307,7 @@ function toChartOutput(chart: AgentChart): string {
     })),
   });
   if (!spec.success) throw new Error("The agent returned an invalid chart");
-  return JSON.stringify(spec.data);
+  return spec.data;
 }
 
 function describePrevious(format: ReactiveFormat, output: string): string {
@@ -277,7 +319,7 @@ function describePrevious(format: ReactiveFormat, output: string): string {
       } catch {
         return null;
       }
-    })(),
+    })()
   );
   if (!spec.success) return "(nothing yet)";
   return JSON.stringify({
