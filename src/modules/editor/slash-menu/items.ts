@@ -5,7 +5,7 @@ import {
   ChartSpline,
   Code,
   Donut,
-  Dot,
+  RefreshCcwDot,
   Heading1,
   Heading2,
   Heading3,
@@ -32,7 +32,7 @@ export type SlashItem = {
 const chartItem = (
   title: string,
   type: ChartType,
-  icon: LucideIcon
+  icon: LucideIcon,
 ): SlashItem => ({
   title,
   group: "Data",
@@ -53,11 +53,11 @@ const chartItem = (
 
 export const slashItems: SlashItem[] = [
   {
-    title: "Generate block",
-    description: "Writes blocks from a prompt",
+    title: "Ask AI",
+    description: "Write, rewrite or remove blocks",
     group: "AI",
     icon: Sparkle,
-    keywords: ["generate", "ai", "first"],
+    keywords: ["ask", "ai", "generate", "write", "rewrite", "edit"],
     run: ({ editor, range }) =>
       editor
         .chain()
@@ -70,7 +70,7 @@ export const slashItems: SlashItem[] = [
     title: "Reactive block",
     description: "Updates when its sources change",
     group: "AI",
-    icon: Dot,
+    icon: RefreshCcwDot,
     keywords: ["live", "auto", "ai", "update"],
     run: ({ editor, range }) =>
       editor
