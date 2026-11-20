@@ -94,8 +94,11 @@ export class DocumentManager {
     )
       return;
     if (this._activeRepository === repository) return;
-    if (this._activeRepository) this._activeRepository.lastUsedAt = Date.now();
+    const previous = this._activeRepository;
+    if (previous) previous.lastUsedAt = Date.now();
     this._activeRepository = repository;
+    if (previous && !previous.documentId && previous.isClean())
+      this.unregisterRepository(previous.localKey);
     if (repository.documentId) {
       this.rememberDocument({
         id: repository.documentId,

@@ -13,8 +13,10 @@ export function useEditorApi(repo: DocumentRepository): EditorApi | null {
     content: repo.content as Content,
     immediatelyRender: false,
     // ProseMirror attrs have a null prototype, which server actions silently drop; this makes them plain objects.
-    onUpdate: ({ editor }) =>
-      repo.updateState(JSON.parse(JSON.stringify(editor.getJSON()))),
+    onUpdate: ({ editor }) => {
+      if (!editor.isInitialized) return;
+      repo.updateState(JSON.parse(JSON.stringify(editor.getJSON())));
+    },
   });
   return useMemo(() => (editor ? new EditorApi(editor) : null), [editor]);
 }

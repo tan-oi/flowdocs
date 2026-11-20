@@ -47,7 +47,6 @@ export class DocumentRepository {
       content: data?.content ?? { type: "doc", content: [] },
       revision: data?.revision ?? 0,
     };
-    this.status = data ? "saved" : "unsaved";
   }
 
   isClean() {
@@ -86,7 +85,7 @@ export class DocumentRepository {
     }
     this.clearRetryTimer();
 
-    if (!this.saveInFlight && (this.documentId === null || this._isDirty)) {
+    if (!this.saveInFlight && this._isDirty) {
       this.saveInFlight = Promise.resolve().then(() =>
         this.savePendingChanges(),
       );
