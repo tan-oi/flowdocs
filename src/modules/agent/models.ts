@@ -4,7 +4,6 @@ export const MODELS = [
   { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5" },
   { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5" },
   { id: "openai/gpt-6.1-sol", name: "GPT-6.1 Sol" },
-  { id: "google/gemini-3.8-flash", name: "Gemini 3.8 Flash" },
   { id: "moonshotai/kimi-k3.1-pro", name: "Kimi K3.1 Pro" },
 ] as const;
 

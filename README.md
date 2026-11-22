@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Flowdocs
 
-## Getting Started
+Flowdocs is a document editor in which some blocks keep themselves up to date. A reactive block has an instruction and reads other blocks in the document. When one of those blocks changes, an AI model writes the reactive block again.
 
-First, run the development server:
+For example, a paragraph says "North sold 120 units, South 80, West 45". A reactive block below it has the instruction "Total units sold" and shows "245 units". If you change North to 150, the reactive block changes to "275 units". A chart that reads the same paragraph also updates.
+
+## What you can do
+
+- Add reactive blocks that write text or charts from other blocks.
+- See which blocks a reactive block reads, and get a warning when one of them is deleted.
+- Use Ask AI to write, rewrite or delete blocks from one prompt. Each change shows as a suggestion that you accept or reject.
+- Add bar, line and donut charts.
+
+## Accounts and data
+
+Flowdocs has no accounts. Documents save in your browser (IndexedDB). If you clear the data for the site, your documents are deleted.
+
+The AI runs on your own OpenRouter key. You add the key in the app, and it stays in your browser. Each AI request sends the key to the server, which passes it to OpenRouter and does not store it. OpenRouter bills you for the tokens that you use.
+
+## Run it locally
+
+You need Node.js 20 or later and pnpm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. To use the AI, click the key button ("Add key" or "Add OpenRouter key") and paste a key from https://openrouter.ai/keys.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js (App Router), TipTap, Mastra with OpenRouter, Tailwind CSS and shadcn/ui.
