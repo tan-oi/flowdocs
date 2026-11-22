@@ -14,11 +14,11 @@ import type { GeneratedBlock } from "./server/agent";
 export async function runGenerateBlock(
   api: EditorApi,
   generateBlockId: string,
-  prompt: string
+  prompt: string,
 ) {
   const edits = await askForGenerateEdits(
     prompt,
-    api.getSnapshot(generateBlockId)
+    api.getSnapshot(generateBlockId),
   );
   if (!api.has(generateBlockId)) return;
 
@@ -34,7 +34,11 @@ export async function runGenerateBlock(
         anyEditApplied = true;
         break;
       case "delete":
-        if (!api.suggestBlockText(edit.targetId, "")) continue;
+        if (
+          !api.suggestBlockText(edit.targetId, "") &&
+          !api.suggestChartDelete(edit.targetId)
+        )
+          continue;
         firstChangedBlockId ??= edit.targetId;
         anyEditApplied = true;
         break;
@@ -81,16 +85,16 @@ export async function startReactive(api: EditorApi, blockId: string) {
   const snapshot = api.getSnapshot();
   const dependentIds = findDependents(snapshot, blockId);
   const allowedSources = snapshot.filter(
-    (source) => !dependentIds.has(source.id)
+    (source) => !dependentIds.has(source.id),
   );
   const { sourceIds, output } = await askForReactive(
     block.prompt,
     block.format,
-    allowedSources
+    allowedSources,
   );
 
   const textById = new Map(
-    allowedSources.map((source) => [source.id, source.text])
+    allowedSources.map((source) => [source.id, source.text]),
   );
   const dependencies: Dependency[] = sourceIds.flatMap((sourceId) => {
     const text = textById.get(sourceId);

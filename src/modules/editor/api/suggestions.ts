@@ -105,10 +105,10 @@ export function resolveSuggestions(
     const pos = tr.mapping.slice(steps).map(before);
     const node = tr.doc.nodeAt(pos);
     if (!node) continue;
-    if (accept) {
-      tr.setNodeMarkup(pos, undefined, { ...node.attrs, suggested: false });
-    } else {
+    if (accept === (node.attrs.suggested === "delete")) {
       tr.delete(pos, pos + node.nodeSize);
+    } else {
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, suggested: null });
     }
   }
 }

@@ -8,30 +8,40 @@ const chartSchema = z.object({
   type: z
     .enum(["bar", "line", "donut"])
     .describe(
-      "If the request names a chart type, use it. Otherwise pick by the data: bar compares categories, line shows change over time, donut shows parts of a whole (one series only)."
+      "If the request names a chart type, use it. Otherwise pick by the data: bar compares categories, line shows change over time, donut shows parts of a whole (one series only).",
     ),
   series: z
-    .array(z.object({ label: z.string() }))
+    .array(
+      z.object({
+        label: z.string().describe("1 to 80 characters, never empty."),
+      }),
+    )
     .min(1)
     .max(5)
     .describe(
-      "What is measured, one entry per measure. Example: [Units], or [2024, 2025] to compare two years."
+      "What is measured, one entry per measure. Example: [Units], or [2024, 2025] to compare two years.",
     ),
   rows: z
     .array(
       z.object({
-        label: z.string().describe("The category on the axis, e.g. North."),
+        label: z
+          .string()
+          .describe(
+            "The category on the axis, e.g. North. 1 to 80 characters, and no two rows share a label.",
+          ),
         values: z
           .array(z.number())
+          .min(1)
+          .max(5)
           .describe(
-            "One number per series, in the same order as series. Example: [120] for one series, [120, 140] for two."
+            "Exactly one number per series, in the same order as series, each 0 or more. Example: [120] for one series, [120, 140] for two.",
           ),
-      })
+      }),
     )
     .min(1)
     .max(20)
     .describe(
-      "One entry per category on the axis. Example: North, South, West."
+      "One entry per category on the axis. Example: North, South, West.",
     ),
 });
 const generateSchema = z.object({
@@ -43,7 +53,7 @@ const generateSchema = z.object({
           .string()
           .nullable()
           .describe(
-            `insert only: the id of the block the new blocks go after, or "${CURSOR_ALIAS}". Null otherwise.`
+            `insert only: the id of the block the new blocks go after, or "${CURSOR_ALIAS}". Null otherwise.`,
           ),
         blocks: z
           .array(
@@ -55,32 +65,32 @@ const generateSchema = z.object({
                 .string()
                 .nullable()
                 .describe(
-                  "heading and paragraph only: the block's text. Null for chart."
+                  "heading and paragraph only: the block's text. Null for chart.",
                 ),
               chart: chartSchema
                 .nullable()
                 .describe(
-                  "chart only: the chart to draw. Null for heading and paragraph."
+                  "chart only: the chart to draw. Null for heading and paragraph.",
                 ),
-            })
+            }),
           )
           .max(5)
           .describe(
-            "insert only: the blocks to write, in order. Empty otherwise."
+            "insert only: the blocks to write, in order. Empty otherwise.",
           ),
         id: z
           .string()
           .nullable()
           .describe(
-            "replace and delete: the id of the one paragraph or heading to rewrite or remove. Null for insert."
+            "replace: the id of the one paragraph or heading to rewrite. delete: the id of the one paragraph, heading or chart to remove. Null for insert.",
           ),
         text: z
           .string()
           .nullable()
           .describe(
-            "replace only: that block's full new text. Null otherwise."
+            "replace only: that block's full new text. Null otherwise.",
           ),
-      })
+      }),
     )
     .min(1),
 });
@@ -90,6 +100,7 @@ type Edit = GenerateAnswer["edits"][number];
 type Aliases = ReturnType<typeof aliasDoc>;
 
 const EDITABLE_BLOCK_TYPES = new Set(["paragraph", "heading"]);
+const DELETABLE_BLOCK_TYPES = new Set([...EDITABLE_BLOCK_TYPES, "chart"]);
 
 const sourcesSchema = z.object({
   blockIds: z.array(z.string().regex(/^b\d+$/)),
@@ -146,7 +157,7 @@ async function ask<T extends z.ZodType>(
   access: Access,
   message: string,
   schema: T,
-  effort: "low" | "medium" = "low"
+  effort: "low" | "medium" = "low",
 ): Promise<z.infer<T>> {
   const result = await agentFor(access).generate(message, {
     structuredOutput: { schema },
@@ -158,7 +169,7 @@ async function ask<T extends z.ZodType>(
 export async function generateEdits(
   access: Access,
   prompt: string,
-  snapshot: DocBlock[]
+  snapshot: DocBlock[],
 ): Promise<GenerateEdit[]> {
   const { doc, toId, typeOf } = aliasDoc(snapshot);
   const message =
@@ -170,37 +181,41 @@ export async function generateEdits(
     `- replace: when the request asks to change, fix, shorten or rewrite something already in the document. ` +
     `Set id to that one paragraph or heading (a b id) and text to its full new text: copy every part that should stay ` +
     `word for word and change only what the request asks. Leave after null and blocks empty.\n` +
-    `- delete: when the request asks to remove a whole paragraph or heading. Set id to that block (a b id). ` +
+    `- delete: when the request asks to remove a whole paragraph, heading or chart. Set id to that block (a b id). ` +
     `Leave after and text null and blocks empty. To remove only part of a block, use replace.\n` +
     `A heading or title is always its own block: an insert edit with a block of type heading. ` +
     `Never put a heading inside a paragraph's text, and never use line breaks in text: one block is one paragraph or one heading.\n` +
     `A chart is its own block too: a block of type chart with chart filled in and text null. Use one when the request asks for a chart or graph, ` +
-    `and take every number from the document or the request.\n` +
+    `and take every number from the document or the request. Charts can't show negative numbers: if any number is below 0, write it as text instead. ` +
+    `A chart can't be replaced: to change one, delete it and insert the new chart after it.\n` +
     `To write in two places, use two insert edits. To change or remove two blocks, use one edit for each. ` +
     `Never replace or delete the same block twice.`;
   const answer = await ask(access, message, generateSchema);
   const aliases = { doc, toId, typeOf };
-  const edits = answer.edits.map((edit) =>
+  const edits = answer.edits.flatMap((edit) =>
     edit.kind === "insert"
-      ? toInsert(edit, aliases)
+      ? (toInsert(edit, aliases) ?? [])
       : edit.kind === "replace"
-      ? toReplace(edit, aliases)
-      : { kind: "delete" as const, targetId: targetOf(edit, aliases) }
+        ? toReplace(edit, aliases)
+        : { kind: "delete" as const, targetId: targetOf(edit, aliases) },
   );
+  if (edits.length === 0) throw new Error("The agent returned nothing to add");
   const changed = edits.flatMap((edit) =>
-    edit.kind === "insert" ? [] : edit.targetId
+    edit.kind === "insert" ? [] : edit.targetId,
   );
   if (new Set(changed).size !== changed.length)
     throw new Error("The agent changed the same block twice");
   return edits;
 }
 
-function targetOf({ id }: Edit, { toId, typeOf }: Aliases): string {
+function targetOf({ id, kind }: Edit, { toId, typeOf }: Aliases): string {
   const targetId = id && toId(id);
   if (!id || !targetId)
     throw new Error("The agent picked a block that isn't in the document");
-  if (!EDITABLE_BLOCK_TYPES.has(typeOf(id) ?? ""))
-    throw new Error("Only paragraphs and headings can be rewritten or removed");
+  if (kind === "delete" && !DELETABLE_BLOCK_TYPES.has(typeOf(id) ?? ""))
+    throw new Error("Only paragraphs, headings and charts can be removed");
+  if (kind === "replace" && !EDITABLE_BLOCK_TYPES.has(typeOf(id) ?? ""))
+    throw new Error("Only paragraphs and headings can be rewritten");
   return targetId;
 }
 
@@ -213,17 +228,17 @@ function toReplace(edit: Edit, aliases: Aliases): GenerateEdit {
 
 function toInsert(
   { after, blocks: newBlocks }: Edit,
-  { toId }: Aliases
-): GenerateEdit {
+  { toId }: Aliases,
+): GenerateEdit | null {
   const blocks = newBlocks.flatMap((block): GeneratedBlock[] => {
-    if (block.type === "chart")
-      return block.chart
-        ? [{ type: "chart", spec: toChartOutput(block.chart) }]
-        : [];
+    if (block.type === "chart") {
+      const spec = block.chart && toChartSpec(block.chart);
+      return spec ? [{ type: "chart", spec }] : [];
+    }
     const text = withoutIds(block.text ?? "");
     return text ? [{ type: block.type, text }] : [];
   });
-  if (blocks.length === 0) throw new Error("The agent returned no text");
+  if (blocks.length === 0) return null;
   const afterId = after && after !== CURSOR_ALIAS ? toId(after) : null;
   return { kind: "insert", afterId, blocks };
 }
@@ -232,7 +247,7 @@ export async function writeReactive(
   access: Access,
   prompt: string,
   format: ReactiveFormat,
-  snapshot: DocBlock[]
+  snapshot: DocBlock[],
 ): Promise<ReactiveResult> {
   const { doc, toId } = aliasDoc(snapshot);
   const message =
@@ -255,7 +270,7 @@ export async function writeReactive(
     access,
     message,
     reactiveChartSchema,
-    "medium"
+    "medium",
   );
   return {
     output: JSON.stringify(toChartOutput(chart)),
@@ -268,7 +283,7 @@ export async function refreshReactive(
   prompt: string,
   format: ReactiveFormat,
   sources: DocBlock[],
-  previousOutput: string
+  previousOutput: string,
 ): Promise<RefreshResult> {
   const { doc } = aliasDoc(sources);
   const message =
@@ -276,7 +291,7 @@ export async function refreshReactive(
     `Its sources, as they are now:\n${doc}\n\n` +
     `What the block said before, written from older versions of those sources:\n${describePrevious(
       format,
-      previousOutput
+      previousOutput,
     )}\n\n` +
     `Update it so it matches the sources now. Keep the same form, length and tone, and change only what the new sources require.\n` +
     REACTIVE_RULE;
@@ -293,6 +308,12 @@ export async function refreshReactive(
 type AgentChart = z.infer<typeof chartSchema>;
 
 function toChartOutput(chart: AgentChart): ChartSpec {
+  const spec = toChartSpec(chart);
+  if (!spec) throw new Error("The agent returned an invalid chart");
+  return spec;
+}
+
+function toChartSpec(chart: AgentChart): ChartSpec | null {
   const spec = ChartSpecSchema.safeParse({
     version: 1,
     type: chart.type,
@@ -306,8 +327,7 @@ function toChartOutput(chart: AgentChart): ChartSpec {
       values: row.values,
     })),
   });
-  if (!spec.success) throw new Error("The agent returned an invalid chart");
-  return spec.data;
+  return spec.success ? spec.data : null;
 }
 
 function describePrevious(format: ReactiveFormat, output: string): string {
@@ -319,7 +339,7 @@ function describePrevious(format: ReactiveFormat, output: string): string {
       } catch {
         return null;
       }
-    })()
+    })(),
   );
   if (!spec.success) return "(nothing yet)";
   return JSON.stringify({

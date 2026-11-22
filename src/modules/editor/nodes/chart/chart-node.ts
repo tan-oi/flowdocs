@@ -18,10 +18,12 @@ export const ChartNode = Node.create({
         }),
       },
       suggested: {
-        default: false,
-        parseHTML: (element) => element.hasAttribute("data-suggested"),
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-suggested"),
         renderHTML: (attributes) =>
-          attributes.suggested ? { "data-suggested": "" } : {},
+          attributes.suggested
+            ? { "data-suggested": attributes.suggested }
+            : {},
       },
     };
   },
