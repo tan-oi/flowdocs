@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Flowdocs",
-  description: "Documents that keep themselves current.",
+  description: "Documents that update themselves.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

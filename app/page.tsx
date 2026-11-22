@@ -1,69 +1,77 @@
-import Image from "next/image";
+import type { Metadata } from "next";
+import { ChartColumn, TextAlignStart } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { KeyStatus } from "@/src/modules/editor/components/sidebar/key-status";
+import { NewDocumentButton } from "@/components/landing/new-document-button";
+import { ReactiveDemo } from "@/components/landing/reactive-demo";
+import { InlineIcon } from "@/components/landing/reveal";
+import { LandingSections, ModelStrip } from "@/components/landing/sections";
+import { SiteFooter } from "@/components/landing/site-footer";
+import { SiteHeader } from "@/components/landing/site-header";
+import { FADE_UP, PAGE_WIDTH } from "@/components/landing/styles";
+
+const HERO_ICON =
+  "size-[1.15em] translate-y-0 align-[-0.05em] [&_svg]:size-[0.65em]";
+
+export const metadata: Metadata = {
+  title: "Flowdocs: documents that update themselves",
+  description:
+    "A document editor where blocks read other blocks. Change a figure and the totals, summaries and charts that use it rewrite themselves. No account, bring your own OpenRouter key.",
+};
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <>
+      <SiteHeader />
+      <main id="main" className="flex-1 overflow-x-clip">
+        <section className={cn(PAGE_WIDTH, "pt-20 sm:pt-32")}>
+          <div className={cn("mx-auto max-w-2xl text-center", FADE_UP)}>
+            <h1 className="text-5xl leading-none font-medium tracking-[-0.04em] text-balance text-foreground sm:text-6xl">
+              Documents that update themselves
+            </h1>
+            <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-pretty text-body">
+              Change a figure and the{" "}
+              <InlineIcon label="summaries" className={HERO_ICON}>
+                <TextAlignStart />
+              </InlineIcon>{" "}
+              summaries and{" "}
+              <InlineIcon label="charts" className={HERO_ICON}>
+                <ChartColumn />
+              </InlineIcon>{" "}
+              charts that read it rewrite themselves.
+            </p>
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+              <NewDocumentButton />
+              <KeyStatus look="hero" />
+            </div>
+            <p className="mt-4 text-sm text-quiet">
+              Free, with no account. Your documents stay in this browser.
+            </p>
+          </div>
+        </section>
+
+        <section
+          id="demo"
+          aria-label="Reactive blocks demo"
+          className={cn(
+            PAGE_WIDTH,
+            "mt-16 scroll-mt-24 sm:mt-24",
+            FADE_UP,
+            "delay-150",
+          )}
+        >
+          <div className="mx-auto w-full max-w-176">
+            <div className="border-t border-border" />
+            <div className="pt-10 sm:pt-14">
+              <ReactiveDemo />
+            </div>
+          </div>
+        </section>
+
+        <ModelStrip className="mt-16 sm:mt-20" />
+        <LandingSections />
       </main>
-    </div>
+      <SiteFooter />
+    </>
   );
 }
