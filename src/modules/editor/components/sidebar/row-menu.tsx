@@ -107,12 +107,6 @@ export function RowMenu({
           onClick={() => (confirming ? void remove() : setConfirming(true))}
           className={confirming ? "text-foreground" : undefined}
         >
-          {confirming && (
-            <span
-              aria-hidden="true"
-              className="-ml-px size-1.25 rounded-full bg-foreground"
-            />
-          )}
           {deleting
             ? "Deleting"
             : deleteFailed

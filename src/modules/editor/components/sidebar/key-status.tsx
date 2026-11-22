@@ -55,9 +55,6 @@ export function KeyStatus({ look = "row" }: { look?: keyof typeof LOOK }) {
       >
         {label}
       </span>
-      {!hasKey && look !== "hero" && (
-        <span className="size-1.5 shrink-0 rounded-full bg-primary" />
-      )}
     </ApiKeyDialog>
   );
 }

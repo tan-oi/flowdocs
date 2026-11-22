@@ -50,10 +50,6 @@ function IssueBody({ issue, busy, onRegenerate, onDelete }: IssueProps) {
 
   return (
     <div role="alert" className="flex gap-3">
-      <span
-        aria-hidden="true"
-        className="mt-1.5 size-1.5 flex-none rounded-full bg-error ring-4 ring-error/15"
-      />
       <div className="min-w-0 flex-1">
         <div className="text-[13px] leading-snug font-medium text-foreground">
           {title}
