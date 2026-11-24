@@ -16,14 +16,13 @@ export type Issue =
 
 type IssueProps = {
   issue: Issue;
-  busy: boolean;
   onRegenerate: () => void;
   onDelete: () => void;
 };
 
 const SHOWN_SOURCES = 2;
 
-function describe(issue: Issue) {
+export function describe(issue: Issue) {
   if (issue.kind === "failed") {
     return issue.hasOutput
       ? {
@@ -49,7 +48,7 @@ function describe(issue: Issue) {
   };
 }
 
-function IssueBody({ issue, busy, onRegenerate, onDelete }: IssueProps) {
+function IssueBody({ issue, onRegenerate, onDelete }: IssueProps) {
   const { title, detail, action } = describe(issue);
   const lost = issue.kind === "lost" ? issue.lost : [];
   const hidden = lost.length - SHOWN_SOURCES;
@@ -81,7 +80,6 @@ function IssueBody({ issue, busy, onRegenerate, onDelete }: IssueProps) {
         <div className="mt-3 flex gap-1">
           <Button
             size="xs"
-            disabled={busy}
             onClick={onRegenerate}
             className="rounded-full bg-orange-soft px-2.5 text-primary transition-[background-color,transform] duration-150 hover:bg-primary/20 active:scale-95"
           >

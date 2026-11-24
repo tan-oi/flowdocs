@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Ellipsis } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,6 +14,7 @@ import {
   FlowMenuSubTrigger,
 } from "@/components/flow/menu";
 import { cn } from "@/lib/utils";
+import { describe, type Issue } from "./reactive-issue";
 
 export type SourceChip = {
   id: string;
@@ -25,22 +26,28 @@ type ReactiveMenuProps = {
   busy: boolean;
   prompt: string;
   sources: SourceChip[];
+  live: string[];
   onRegenerate: () => void;
   onOpenSource: (id: string) => void;
   onDelete: () => void;
   onHighlight: (ids: string[]) => void;
+  issue: Issue | null;
+  isChart: boolean;
 };
 
 export function ReactiveMenu({
   busy,
   prompt,
   sources,
+  live,
   onRegenerate,
   onOpenSource,
   onDelete,
   onHighlight,
+  issue,
+  isChart,
 }: ReactiveMenuProps) {
-  const live = sources.filter((source) => !source.lost).map(({ id }) => id);
+  const tone = busy ? "text-primary" : issue ? "text-error" : "text-quiet";
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const afterClose = useRef<(() => void) | null>(null);
 
@@ -48,23 +55,27 @@ export function ReactiveMenu({
     <DropdownMenu
       onOpenChange={(open) => {
         if (open) afterClose.current = null;
-        else onHighlight([]);
       }}
       onOpenChangeComplete={(open) => {
         if (!open) afterClose.current?.();
       }}
     >
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon-sm" />}
-        aria-label="Reactive block options"
+        render={<Button variant="ghost" size="xs" />}
         className={cn(
-          "cursor-pointer absolute top-0 -right-9 z-1 text-quiet opacity-0 transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-foreground focus-visible:border-transparent focus-visible:ring-0 aria-expanded:bg-transparent data-popup-open:text-foreground data-popup-open:opacity-100 dark:hover:bg-transparent"
+          "relative z-2 -ml-2 cursor-pointer font-normal xl:absolute xl:top-0.5 xl:left-full xl:ml-2.5",
+          !isChart && "max-xl:-mt-3.5 max-xl:mb-2.5",
         )}
       >
-        <Ellipsis />
+        <span
+          className={cn("pointer-events-none flex items-center gap-1", tone)}
+        >
+          {labelOf(busy, issue, sources.length)}
+          <ChevronDown />
+        </span>
       </DropdownMenuTrigger>
       <FlowMenuContent
-        side="right"
+        side="bottom"
         align="start"
         finalFocus={() => afterClose.current === null}
         className="w-64"
@@ -75,6 +86,7 @@ export function ReactiveMenu({
             {prompt}
           </p>
         </div>
+        {issue && <IssueNote issue={issue} />}
         <FlowMenuSeparator />
         <FlowMenuItem disabled={busy} onClick={onRegenerate}>
           Regenerate
@@ -102,7 +114,7 @@ export function ReactiveMenu({
                   onPointerLeave={() => sourcesOpen && onHighlight(live)}
                   className={cn(
                     source.lost &&
-                      "text-error line-through data-disabled:opacity-100"
+                      "text-error line-through data-disabled:opacity-100",
                   )}
                 >
                   <span className="truncate">{source.label}</span>
@@ -116,4 +128,23 @@ export function ReactiveMenu({
       </FlowMenuContent>
     </DropdownMenu>
   );
+}
+
+function IssueNote({ issue }: { issue: Issue }) {
+  const { title, detail } = describe(issue);
+  return (
+    <div className="px-2.5 pb-2 text-xs leading-snug">
+      <div className="text-foreground">{title}</div>
+      <p className="mt-0.5 text-muted-foreground">{detail}</p>
+    </div>
+  );
+}
+
+function labelOf(busy: boolean, issue: Issue | null, count: number): string {
+  if (busy) return "Updating…";
+  if (issue?.kind === "lost")
+    return issue.lost.length > 1 ? "Sources missing" : "Source missing";
+  if (issue) return issue.hasOutput ? "Update failed" : "Not written";
+  if (count === 0) return "No sources";
+  return count === 1 ? "1 source" : `${count} sources`;
 }

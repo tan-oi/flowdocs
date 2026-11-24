@@ -5,6 +5,7 @@ import {
   type ReactNodeViewProps,
 } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
+import type { Node } from "@tiptap/pm/model";
 import { messageOf, toast } from "@/components/flow/toast";
 import { cn } from "@/lib/utils";
 import { describeChart } from "@/src/modules/editor/api/describe-chart";
@@ -24,7 +25,6 @@ import {
 } from "./reactive-issue";
 import { ReactiveMenu, type SourceChip } from "./reactive-menu";
 import { ReactiveOutput } from "./reactive-output";
-import { ReactivePebble } from "./reactive-pebble";
 import { BlockPrompt } from "../shared/block-prompt";
 import { moveCaret } from "../shared/move-caret";
 import { refreshBlock } from "./refresh-block";
@@ -56,7 +56,7 @@ export function ReactiveView({
     readStatus,
   );
   const busy = running || engineStatus === "in-flight";
-  const { chips, lost: lostSources } = useSources(editor, dependencies);
+  const { sources, lost: lostSources } = useSources(editor, dependencies);
   const state = getState({
     prompt,
     output,
@@ -96,7 +96,9 @@ export function ReactiveView({
     if (refocus) moveCaret(editor, pos);
   };
 
-  const liveSources = chips.filter((chip) => !chip.lost).map(({ id }) => id);
+  const liveSources = sources
+    .filter((source) => !source.lost)
+    .map(({ id }) => id);
   const regenerate =
     liveSources.length > 0
       ? () => {
@@ -121,75 +123,75 @@ export function ReactiveView({
   const chartShown = isChart && (Boolean(output) || state === "waiting");
   const greyPrompt = <p className="text-quiet">{prompt}</p>;
 
+  const issue: Issue | null =
+    state === "lost"
+      ? { kind: "lost", lost: lostSources, someLeft: liveSources.length > 0 }
+      : state === "failed"
+        ? { kind: "failed", hasOutput: Boolean(output) }
+        : null;
+
   const draw = () => {
-    switch (state) {
-      case "asking":
-        return (
-          <BlockPrompt
-            autoFocus={editor.isFocused}
-            example="Summarize the key points above"
-            submitLabel="create"
-            ariaLabel="Instruction for this reactive block"
-            onSubmit={acceptInput}
-            onCancel={cancel}
-          />
-        );
-
-      case "waiting":
+    if (issue) {
+      const issueProps = {
+        issue,
+        onRegenerate: regenerate,
+        onDelete: deleteNode,
+      };
+      if (isChart && output) {
         return (
           <>
-            {greyPrompt}
-            {isChart && <ReactiveOutput format="chart" output="" loading />}
-          </>
-        );
-
-      case "done":
-        return <ReactiveOutput key={output} format={format} output={output} />;
-
-      case "failed":
-      case "lost": {
-        const issue: Issue =
-          state === "lost"
-            ? {
-                kind: "lost",
-                lost: lostSources,
-                someLeft: liveSources.length > 0,
-              }
-            : { kind: "failed", hasOutput: Boolean(output) };
-        const issueProps = {
-          issue,
-          busy,
-          onRegenerate: regenerate,
-          onDelete: deleteNode,
-        };
-
-        if (isChart && output) {
-          return (
-            <>
-              <div className="opacity-30">
-                <ReactiveOutput format="chart" output={output} />
-              </div>
-              <ReactiveIssueBar {...issueProps} />
-            </>
-          );
-        }
-        return (
-          <>
-            <ReactiveIssueHover {...issueProps}>
-              {output ? (
-                <ReactiveOutput
-                  format="text"
-                  output={output}
-                  className={SQUIGGLE}
-                />
-              ) : (
-                <p className={cn("text-quiet", SQUIGGLE)}>{prompt}</p>
-              )}
-            </ReactiveIssueHover>
+            <div className="opacity-30">
+              <ReactiveOutput format="chart" output={output} />
+            </div>
+            <ReactiveIssueBar {...issueProps} />
           </>
         );
       }
+      return (
+        <ReactiveIssueHover {...issueProps}>
+          {output ? (
+            <ReactiveOutput
+              format="text"
+              output={output}
+              className={SQUIGGLE}
+            />
+          ) : (
+            <p className={cn("text-quiet", SQUIGGLE)}>{prompt}</p>
+          )}
+        </ReactiveIssueHover>
+      );
     }
+
+    if (state === "asking") {
+      return (
+        <BlockPrompt
+          autoFocus={editor.isFocused}
+          example="Summarize the key points above"
+          submitLabel="create"
+          ariaLabel="Instruction for this reactive block"
+          onSubmit={acceptInput}
+          onCancel={cancel}
+        />
+      );
+    }
+
+    if (state === "waiting") {
+      return (
+        <>
+          {greyPrompt}
+          {isChart && <ReactiveOutput format="chart" output="" loading />}
+        </>
+      );
+    }
+
+    return (
+      <ReactiveOutput
+        key={output}
+        format={format}
+        output={output}
+        className={cn(busy && "text-quiet")}
+      />
+    );
   };
 
   return (
@@ -197,29 +199,21 @@ export function ReactiveView({
       contentEditable={false}
       className={cn("group relative", chartShown && "my-10")}
     >
-      <ReactivePebble
-        state={
-          busy || state === "waiting"
-            ? "working"
-            : state === "failed" || state === "lost"
-              ? "failed"
-              : "here"
-        }
-        className={cn("-left-6", isChart && output ? "top-0.5" : "top-2")}
-        onHover={(hovering) => highlight(hovering ? liveSources : [])}
-      />
+      {draw()}
       {state !== "asking" && (
         <ReactiveMenu
           busy={busy}
+          issue={issue}
+          isChart={chartShown}
           prompt={prompt}
-          sources={chips}
+          sources={sources}
+          live={liveSources}
           onRegenerate={regenerate}
           onOpenSource={(sourceId) => api.focusBlock(sourceId)}
           onDelete={deleteNode}
           onHighlight={highlight}
         />
       )}
-      {draw()}
     </NodeViewWrapper>
   );
 }
@@ -255,34 +249,34 @@ function useSources(editor: Editor, dependencies: Dependency[]) {
       editor.state.doc.descendants((child) => {
         const childId: string | undefined = child.attrs.id;
         if (!childId || !wanted.has(childId)) return;
-        textById.set(
-          childId,
-          child.type.name === "reactive"
-            ? reactiveText(child.attrs)
-            : child.type.name === "chart"
-              ? describeChart(child.attrs.spec).split("\n")[0]
-              : acceptedText(child),
-        );
+        textById.set(childId, sourceText(child));
       });
 
       const local = dependencies.filter((dep) => !dep.external);
-      const chips: SourceChip[] = local.map((dep) => {
-        const text = textById.get(dep.sourceId);
+      const sources: SourceChip[] = local.map((dep) => {
+        const text = textById.get(dep.sourceId)?.trim();
         return {
           id: dep.sourceId,
-          label: shorten(text?.trim() ? text : dep.lastUsedText),
-          lost: !text?.trim(),
+          label: shorten(text || dep.lastUsedText),
+          lost: !text,
         };
       });
-      const lost = local.filter((dep) => !textById.get(dep.sourceId)?.trim());
-      return { chips, lost };
+      const lost = local.filter((_, i) => sources[i].lost);
+      return { sources, lost };
     },
   });
 }
 
+function sourceText(node: Node): string {
+  if (node.type.name === "reactive") return reactiveText(node.attrs);
+  if (node.type.name === "chart")
+    return describeChart(node.attrs.spec).split("\n")[0];
+  return acceptedText(node);
+}
+
 function reactiveText(attrs: Record<string, unknown>): string {
   if (attrs.format === "chart")
-    return describeChart(attrs.output) && "Reactive chart";
+    return describeChart(attrs.output) ? "Reactive chart" : "";
   return String(attrs.output || "");
 }
 
