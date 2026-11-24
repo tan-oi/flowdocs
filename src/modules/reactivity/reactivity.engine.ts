@@ -9,7 +9,6 @@ import type {
 import {
   buildJob,
   detectStaleBlocks,
-  hashText,
   indexSnapshot,
   type job,
 } from "./engine/classify-reactive-blocks";
@@ -78,7 +77,6 @@ export class ReactivityEngine implements BlockStatus {
     if (this.#inFlight.has(job.id)) return { ok: true };
     this.#inFlight.add(job.id);
     this.#notify();
-    let discarded = false;
     try {
       const sourceIds = new Set(job.inputs.map((input) => input.sourceId));
       const sources = this.#api
@@ -90,15 +88,6 @@ export class ReactivityEngine implements BlockStatus {
         sources,
         job.currentOutput,
       );
-
-      const textNow = new Map(
-        this.#api.getSnapshot().map((block) => [block.id, block.text]),
-      );
-      discarded = job.inputs.some((input) => {
-        const text = textNow.get(input.sourceId);
-        return text === undefined || hashText(text) !== input.hash;
-      });
-      if (discarded) return { ok: true };
 
       this.#api.applyGeneration(job.id, {
         output,
@@ -117,7 +106,6 @@ export class ReactivityEngine implements BlockStatus {
     } finally {
       this.#inFlight.delete(job.id);
       this.#notify();
-      if (discarded) this.processDocument(this.#api.getSnapshot());
     }
   }
 }
