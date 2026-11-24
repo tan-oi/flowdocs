@@ -59,13 +59,13 @@ export class ReactivityEngine implements BlockStatus {
 
   refresh = async (id: string): Promise<RefreshResult> => {
     const { reactiveBlocks, blocksById } = indexSnapshot(
-      this.#api.getSnapshot()
+      this.#api.getSnapshot(),
     );
     const block = reactiveBlocks.get(id);
 
     if (!block) return { ok: true };
-    const jobData = buildJob(block, blocksById);
-    if (!jobData) return { ok: true };
+    const jobData = buildJob(block, blocksById, true);
+    if (!jobData || jobData.job.inputs.length === 0) return { ok: true };
 
     return this.#run(jobData.job);
   };
@@ -88,11 +88,11 @@ export class ReactivityEngine implements BlockStatus {
         job.prompt,
         job.format,
         sources,
-        job.currentOutput
+        job.currentOutput,
       );
 
       const textNow = new Map(
-        this.#api.getSnapshot().map((block) => [block.id, block.text])
+        this.#api.getSnapshot().map((block) => [block.id, block.text]),
       );
       discarded = job.inputs.some((input) => {
         const text = textNow.get(input.sourceId);

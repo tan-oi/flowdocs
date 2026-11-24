@@ -78,6 +78,7 @@ export function detectStaleBlocks(
 export function buildJob(
   block: ReactiveBlock,
   blocksById: Map<string, Block>,
+  skipLost = false,
 ): { job: job; changed: boolean } | null {
   const inputs = [];
   let changed = false;
@@ -85,7 +86,10 @@ export function buildJob(
     if (dependency.external) continue;
 
     const currentBlock = blocksById.get(dependency.sourceId);
-    if (!currentBlock) return null;
+    if (!currentBlock?.text.trim()) {
+      if (skipLost) continue;
+      return null;
+    }
     const currentHash = hashText(currentBlock.text);
 
     if (currentHash !== dependency.lastUsedHash) changed = true;

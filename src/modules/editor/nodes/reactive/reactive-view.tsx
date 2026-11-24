@@ -8,6 +8,7 @@ import type { Editor } from "@tiptap/core";
 import { messageOf, toast } from "@/components/flow/toast";
 import { cn } from "@/lib/utils";
 import { describeChart } from "@/src/modules/editor/api/describe-chart";
+import { acceptedText } from "@/src/modules/editor/api/normalize";
 import { useEditorApiContext } from "@/src/modules/editor/api/editor-api-context";
 import type {
   Dependency,
@@ -95,17 +96,20 @@ export function ReactiveView({
     if (refocus) moveCaret(editor, pos);
   };
 
+  const liveSources = chips.filter((chip) => !chip.lost).map(({ id }) => id);
   const regenerate =
-    state === "lost" || (state === "failed" && engineStatus !== "failed")
-      ? askAgent
-      : () => void refreshBlock(blockStatus.refresh, id);
+    liveSources.length > 0
+      ? () => {
+          setFailed(false);
+          void refreshBlock(blockStatus.refresh, id);
+        }
+      : askAgent;
 
   const lighting = useRef(false);
   const highlight = (ids: string[]) => {
     lighting.current = ids.length > 0;
     highlightSources(editor, ids);
   };
-  const liveSources = chips.filter((chip) => !chip.lost).map(({ id }) => id);
   useEffect(
     () => () => {
       if (lighting.current) queueMicrotask(() => highlightSources(editor, []));
@@ -146,7 +150,11 @@ export function ReactiveView({
       case "lost": {
         const issue: Issue =
           state === "lost"
-            ? { kind: "lost", lost: lostSources }
+            ? {
+                kind: "lost",
+                lost: lostSources,
+                someLeft: liveSources.length > 0,
+              }
             : { kind: "failed", hasOutput: Boolean(output) };
         const issueProps = {
           issue,
@@ -253,7 +261,7 @@ function useSources(editor: Editor, dependencies: Dependency[]) {
             ? reactiveText(child.attrs)
             : child.type.name === "chart"
               ? describeChart(child.attrs.spec).split("\n")[0]
-              : child.textContent,
+              : acceptedText(child),
         );
       });
 
@@ -262,19 +270,20 @@ function useSources(editor: Editor, dependencies: Dependency[]) {
         const text = textById.get(dep.sourceId);
         return {
           id: dep.sourceId,
-          label: shorten(text ?? dep.lastUsedText),
-          lost: text === undefined,
+          label: shorten(text?.trim() ? text : dep.lastUsedText),
+          lost: !text?.trim(),
         };
       });
-      const lost = local.filter((dep) => !textById.has(dep.sourceId));
+      const lost = local.filter((dep) => !textById.get(dep.sourceId)?.trim());
       return { chips, lost };
     },
   });
 }
 
 function reactiveText(attrs: Record<string, unknown>): string {
-  if (attrs.format === "chart") return "Reactive chart";
-  return String(attrs.output || attrs.prompt || "");
+  if (attrs.format === "chart")
+    return describeChart(attrs.output) && "Reactive chart";
+  return String(attrs.output || "");
 }
 
 function shorten(text: string): string {

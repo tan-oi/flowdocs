@@ -11,7 +11,8 @@ export const SQUIGGLE =
   "underline decoration-error/80 decoration-wavy decoration-1 underline-offset-4";
 
 export type Issue =
-  { kind: "lost"; lost: Dependency[] } | { kind: "failed"; hasOutput: boolean };
+  | { kind: "lost"; lost: Dependency[]; someLeft: boolean }
+  | { kind: "failed"; hasOutput: boolean };
 
 type IssueProps = {
   issue: Issue;
@@ -37,8 +38,13 @@ function describe(issue: Issue) {
         };
   }
   return {
-    title: issue.lost.length > 1 ? "Sources deleted" : "Source deleted",
-    detail: "Regenerate to pick new ones from this page.",
+    title:
+      issue.lost.length > 1
+        ? "Sources empty or deleted"
+        : "Source empty or deleted",
+    detail: issue.someLeft
+      ? "Regenerate to use the sources that are left."
+      : "Regenerate to pick new ones from this page.",
     action: "Regenerate",
   };
 }

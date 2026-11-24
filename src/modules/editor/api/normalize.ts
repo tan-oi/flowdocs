@@ -61,7 +61,7 @@ export function normalize(doc: Node, cursorId?: string): Block[] {
 }
 
 // A pending suggestion still reads as the old text, so nothing reacts to it yet.
-function acceptedText(node: Node): string {
+export function acceptedText(node: Node): string {
   if (!hasSuggestion(node)) return node.textContent;
   let text = "";
   node.forEach((child) => {
