@@ -25,7 +25,7 @@ export function Toaster() {
     <Sonner
       position="bottom-center"
       offset={28}
-      toastOptions={{ unstyled: true, className: "flex justify-center" }}
+      toastOptions={{ unstyled: true, className: "flex justify-center w-full" }}
     />
   );
 }
@@ -45,7 +45,7 @@ function show(message: ToastMessage, id?: string | number) {
         onDismiss={() => sonner.dismiss(toastId)}
       />
     ),
-    { id, duration }
+    { id, duration },
   );
 }
 
@@ -131,7 +131,7 @@ function ToastPill({
           transition={{ duration: 0.16 }}
           className={cn(
             "flex min-w-0 items-center gap-2.5",
-            collapsed && "pointer-events-none"
+            collapsed && "pointer-events-none",
           )}
         >
           <span className="min-w-0 truncate text-[13px] text-foreground">
