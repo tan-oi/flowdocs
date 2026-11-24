@@ -17,7 +17,7 @@ import {
   Sparkle,
   type LucideIcon,
 } from "lucide-react";
-import { sampleChartSpec } from "@/src/modules/charts/sample-spec";
+import { sampleChartSpec } from "@/src/modules/charts/chart-placeholder";
 import type { ChartType } from "@/src/modules/charts/spec";
 
 export type SlashItem = {

@@ -1,6 +1,7 @@
 import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
 import { ChartSpec, ChartSpecSchema } from "../../charts/spec";
+import { emptyChart } from "../../charts/chart-placeholder";
 import type { ReactiveFormat } from "../../editor/api/types";
 import type { ModelId } from "../models";
 import { aliasDoc, CURSOR_ALIAS, type DocBlock } from "./alias-doc";
@@ -117,7 +118,17 @@ const reactiveTextSchema = z.object({
 
 const reactiveChartSchema = z.object({
   sources: sourcesSchema,
-  chart: chartSchema,
+  chart: chartSchema
+    .nullable()
+    .describe(
+      "Null when there are no numbers to chart for the instruction, or when any of them is below 0.",
+    ),
+  missing: z
+    .string()
+    .nullable()
+    .describe(
+      "When chart is null, one plain sentence that says what is missing. Null otherwise.",
+    ),
 });
 
 const INSTRUCTIONS = [
@@ -266,14 +277,14 @@ export async function writeReactive(
     return { output: reactiveText(output), sourceIds: toIds(sources) };
   }
 
-  const { chart, sources } = await ask(
+  const { chart, missing, sources } = await ask(
     access,
     message,
     reactiveChartSchema,
     "medium",
   );
   return {
-    output: JSON.stringify(toChartOutput(chart)),
+    output: toChartOutput(chart, missing),
     sourceIds: toIds(sources),
   };
 }
@@ -301,16 +312,30 @@ export async function refreshReactive(
     return { output: reactiveText(output) };
   }
 
-  const { chart } = await ask(access, message, refreshChartSchema, "medium");
-  return { output: JSON.stringify(toChartOutput(chart)) };
+  const { chart, missing } = await ask(
+    access,
+    message,
+    refreshChartSchema,
+    "medium",
+  );
+  return { output: toChartOutput(chart, missing) };
 }
 
 type AgentChart = z.infer<typeof chartSchema>;
 
-function toChartOutput(chart: AgentChart): ChartSpec {
+function toChartOutput(
+  chart: AgentChart | null,
+  missing: string | null,
+): string {
+  if (!chart)
+    return emptyChart(
+      withoutIds(missing ?? "") || "There are no numbers to chart.",
+    );
+  if (chart.rows.some((row) => row.values.some((value) => value < 0)))
+    return emptyChart("Charts can't show negative numbers yet.");
   const spec = toChartSpec(chart);
   if (!spec) throw new Error("The agent returned an invalid chart");
-  return spec;
+  return JSON.stringify(spec);
 }
 
 function toChartSpec(chart: AgentChart): ChartSpec | null {

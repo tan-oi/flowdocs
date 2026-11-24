@@ -14,3 +14,16 @@ export function sampleChartSpec(type: ChartType): ChartSpecInput {
     ],
   };
 }
+
+export function emptyChart(message: string): string {
+  return JSON.stringify({ empty: message });
+}
+
+export function readEmptyChart(output: string): string | null {
+  try {
+    const { empty } = JSON.parse(output);
+    return typeof empty === "string" ? empty : null;
+  } catch {
+    return null;
+  }
+}
