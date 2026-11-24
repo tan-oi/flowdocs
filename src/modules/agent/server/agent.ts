@@ -128,7 +128,7 @@ const INSTRUCTIONS = [
 ].join("\n");
 
 const REACTIVE_RULE =
-  "If the document does not contain what the instruction asks for, say so in one plain sentence. Never describe this block, its layout, or how it updates.";
+  "Answer every part of the instruction that the document supports. If it does not contain some or all of what the instruction asks for, say what is missing in one plain sentence. Never describe this block, its layout, or how it updates.";
 
 const refreshTextSchema = reactiveTextSchema.omit({ sources: true });
 const refreshChartSchema = reactiveChartSchema.omit({ sources: true });
@@ -327,7 +327,18 @@ function toChartSpec(chart: AgentChart): ChartSpec | null {
       values: row.values,
     })),
   });
-  return spec.success ? spec.data : null;
+  if (spec.success) return spec.data;
+  // Only the shape: labels come from the visitor's document.
+  console.error("chart rejected", {
+    issues: spec.error.issues.map(
+      (issue) => `${issue.path.join(".")}: ${issue.message}`,
+    ),
+    type: chart.type,
+    series: chart.series.length,
+    valuesPerRow: chart.rows.map((row) => row.values.length),
+    labelLengths: chart.rows.map((row) => row.label.length),
+  });
+  return null;
 }
 
 function describePrevious(format: ReactiveFormat, output: string): string {
