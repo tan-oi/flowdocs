@@ -9,7 +9,7 @@ import {
   indexSnapshot,
 } from "@/src/modules/reactivity/engine/classify-reactive-blocks";
 import { askForGenerateEdits, askForReactive } from "./agent-client";
-import type { GeneratedBlock } from "./server/agent";
+import type { GeneratedBlock } from "./server/types";
 
 export async function runGenerateBlock(
   api: EditorApi,

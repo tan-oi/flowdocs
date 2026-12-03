@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { generateEdits } from "@/src/modules/agent/server/generate";
 import {
   refreshReactive,
-  generateEdits,
   writeReactive,
-} from "@/src/modules/agent/server/agent";
+} from "@/src/modules/agent/server/reactive";
 import { KEY_HEADER, MODEL_HEADER } from "@/src/modules/agent/api-key";
 import { toModel } from "@/src/modules/agent/models";
 

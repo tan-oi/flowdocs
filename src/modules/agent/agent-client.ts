@@ -3,7 +3,7 @@ import type {
   GenerateEdit,
   ReactiveResult,
   RefreshResult,
-} from "./server/agent";
+} from "./server/types";
 import axios from "axios";
 import { KEY_HEADER, MODEL_HEADER, readApiKey, readModel } from "./api-key";
 
