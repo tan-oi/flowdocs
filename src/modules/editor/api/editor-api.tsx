@@ -93,6 +93,22 @@ export class EditorApi {
     this.#editor.chain().focus().toggleMark(mark).run();
   }
 
+  // Text without its own size shows the rendered size of its block.
+  getFontSize(): number {
+    const own = this.#editor.getAttributes("textStyle").fontSize;
+    if (own) return Math.round(parseFloat(own));
+    const { view, state } = this.#editor;
+    const { node } = view.domAtPos(state.selection.from);
+    const element = node instanceof Element ? node : node.parentElement;
+    return element
+      ? Math.round(parseFloat(getComputedStyle(element).fontSize))
+      : 16;
+  }
+
+  setFontSize(px: number) {
+    this.#editor.chain().setFontSize(`${px}px`).run();
+  }
+
   getTextStyle(): TextStyle {
     if (this.#editor.isActive("blockquote")) return "quote";
     if (this.#editor.isActive("heading", { level: 2 })) return "heading";

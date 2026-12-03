@@ -1,6 +1,7 @@
 "use client";
 
 import type { Editor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus";
 import { ChevronDown } from "lucide-react";
@@ -30,6 +31,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { EditorApi } from "@/src/modules/editor/api/editor-api";
+import { FontSizeSlider } from "./font-size-slider";
 import { getTarget } from "./get-target";
 import {
   toolbarItems,
@@ -61,6 +63,19 @@ export function DocumentToolbar({
     context: ItemContext;
   } | null>(null);
 
+  // Text sits on its paragraph, not on the selected words: a paragraph grows downward, so resizing its text never moves the toolbar.
+  const paragraphAnchor = useCallback(() => {
+    const { selection } = editor.state;
+    if (selection instanceof NodeSelection || selection.$from.depth === 0)
+      return null;
+    const paragraph = editor.view.nodeDOM(selection.$from.before());
+    if (!(paragraph instanceof HTMLElement)) return null;
+    return {
+      getBoundingClientRect: () => paragraph.getBoundingClientRect(),
+      getClientRects: () => [paragraph.getBoundingClientRect()],
+    };
+  }, [editor]);
+
   const shouldShow = useCallback<NonNullable<BubbleMenuProps["shouldShow"]>>(
     ({ view, element }) =>
       (view.hasFocus() || element.contains(document.activeElement)) &&
@@ -80,6 +95,7 @@ export function DocumentToolbar({
         updateDelay={0}
         resizeDelay={0}
         shouldShow={shouldShow}
+        getReferencedVirtualElement={paragraphAnchor}
         options={toolbarPosition}
       >
         <TooltipProvider delay={400}>
@@ -162,6 +178,15 @@ function Item({
           <item.icon />
         </Button>
       </Hint>
+    );
+  }
+
+  if (item.type === "size") {
+    return (
+      <FontSizeSlider
+        value={item.value(context)}
+        onChange={(px) => item.onChange(context, px)}
+      />
     );
   }
 

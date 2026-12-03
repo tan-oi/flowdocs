@@ -63,6 +63,11 @@ export type ToolbarItem<K extends TargetKind = TargetKind> =
       onSelect: (context: ItemContext<K>, id: string) => void;
     }
   | {
+      type: "size";
+      value: (context: ItemContext<K>) => number;
+      onChange: (context: ItemContext<K>, px: number) => void;
+    }
+  | {
       type: "settings";
       label: string;
       icon: LucideIcon;
@@ -149,6 +154,11 @@ export const toolbarItems: { [K in TargetKind]: ToolbarItem<K>[] } = {
       options: TEXT_STYLES,
       current: ({ api }) => api.getTextStyle(),
       onSelect: ({ api }, id) => api.setTextStyle(id as TextStyle),
+    },
+    {
+      type: "size",
+      value: ({ api }) => api.getFontSize(),
+      onChange: ({ api }, px) => api.setFontSize(px),
     },
     { type: "separator" },
     mark("bold", "Bold", Bold, "⌘B"),

@@ -1,4 +1,5 @@
 import StarterKit from "@tiptap/starter-kit";
+import { FontSize, TextStyle } from "@tiptap/extension-text-style";
 import UniqueID from "@tiptap/extension-unique-id";
 import { ChartNode } from "./nodes/chart/chart-node";
 import { ReactiveNode } from "./nodes/reactive/reactive-node";
@@ -11,6 +12,8 @@ import {
 
 export const editorExtensions = [
   StarterKit,
+  TextStyle,
+  FontSize,
   ReactiveNode,
   ChartNode,
   GenerateNode,
