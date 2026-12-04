@@ -145,19 +145,6 @@ export class DocumentRepository {
     if (!this.isDeleted) this.setStatus("paused");
   }
 
-  async resumeSaving() {
-    if (this.isDeleted) return;
-    this.savingPaused = false;
-    try {
-      await this.saveInFlight;
-    } catch {
-      // Retry the retained content after the previous request settles.
-    }
-    if (this.isDeleted || this.savingPaused) return;
-    this.setStatus(this._isDirty ? "unsaved" : "saved");
-    await this.saveNow();
-  }
-
   private scheduleRetry(): boolean {
     if (this.retryCounter >= 3) return false;
 
@@ -236,7 +223,6 @@ export class DocumentRepository {
       this.updatedAt = result.data.updatedAt;
       this._isDirty = this.editVersion !== editVersion;
       this.savedListeners.forEach((listener) => listener());
-      // Retain the acknowledged revision in case deletion fails and saving resumes.
       if (this.isDeleted || this.savingPaused) return;
     }
     if (!this.isDeleted && !this.savingPaused) this.setStatus("saved");

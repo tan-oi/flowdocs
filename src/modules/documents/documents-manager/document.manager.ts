@@ -28,10 +28,6 @@ export class DocumentManager {
   private snapshot: DocumentManagerSnapshot;
   private listeners = new Set<() => void>();
   private deletedDocuments = new Set<string>();
-  private pendingDeletes = new Map<
-    string,
-    ReturnType<typeof deleteDocumentLocal>
-  >();
   private _repositories = new Map<
     string,
     { repository: DocumentRepository; stopListening: () => void }
@@ -99,36 +95,24 @@ export class DocumentManager {
     this._activeRepository = repository;
     if (previous && !previous.documentId && previous.isClean())
       this.unregisterRepository(previous.localKey);
-    if (repository.documentId) {
-      this.rememberDocument({
-        id: repository.documentId,
-        title: repository.title,
-        updatedAt: repository.updatedAt,
-      });
-    }
+    this.upsertDocument(repository);
     this.emit();
   }
 
-  openDocument(document: DocMeta) {
-    if (this.isDocumentUnavailable(document.id)) return;
-    this.rememberDocument(document);
-    this.emit();
-  }
-
-  private rememberDocument(document: DocMeta) {
-    const existing = this._metaData.find((doc) => doc.id === document.id);
-    this._metaData = [
-      existing ?? document,
-      ...this._metaData.filter((doc) => doc.id !== document.id),
-    ];
-  }
-
-  private touchDocument(documentId: string, updatedAt: Date) {
-    const doc = this._metaData.find((d) => d.id === documentId);
-    if (!doc || doc.updatedAt.getTime() === updatedAt.getTime()) return;
-    this._metaData = this._metaData.map((d) =>
-      d.id === documentId ? { ...d, updatedAt } : d,
-    );
+  // Adds the document to the top of the list, or moves it there. The newer time wins, and the listed title stays because rename only updates the list.
+  private upsertDocument(repository: DocumentRepository) {
+    const id = repository.documentId;
+    if (!id) return;
+    const existing = this._metaData.find((doc) => doc.id === id);
+    const entry =
+      existing && existing.updatedAt >= repository.updatedAt
+        ? existing
+        : {
+            id,
+            title: existing?.title ?? repository.title,
+            updatedAt: repository.updatedAt,
+          };
+    this._metaData = [entry, ...this._metaData.filter((doc) => doc.id !== id)];
   }
 
   async renameDocument(title: string, documentId: string) {
@@ -151,27 +135,11 @@ export class DocumentManager {
     }
   }
 
-  deleteDocument(documentId: string) {
+  // IndexedDB runs actions on one table one after another, and a save to a deleted document fails with not_found, so saving needs no pause here.
+  async deleteDocument(documentId: string) {
     if (this.isDocumentUnavailable(documentId)) {
-      return Promise.resolve({ ok: true as const, data: { id: documentId } });
+      return { ok: true as const, data: { id: documentId } };
     }
-    const pending = this.pendingDeletes.get(documentId);
-    if (pending) return pending;
-
-    this.getRepositoryByDocumentId(documentId)?.pauseSaving();
-    const operation = this.performDelete(documentId).finally(() => {
-      this.pendingDeletes.delete(documentId);
-      if (!this.isDocumentUnavailable(documentId)) {
-        void this.getRepositoryByDocumentId(documentId)
-          ?.resumeSaving()
-          .catch(console.error);
-      }
-    });
-    this.pendingDeletes.set(documentId, operation);
-    return operation;
-  }
-
-  private async performDelete(documentId: string) {
     try {
       const result = await deleteDocumentLocal(documentId);
       if (!result.ok) return result;
@@ -207,25 +175,10 @@ export class DocumentManager {
       repository.markDeleted();
       return;
     }
-    if (
-      repository.documentId &&
-      this.pendingDeletes.has(repository.documentId)
-    ) {
-      repository.pauseSaving();
-    }
 
-    let knownId = repository.documentId;
+    // A new document's first save gives it an id, and every edit or save moves its last-edited time.
     const stopListening = repository.subscribe(() => {
-      if (repository.documentId && repository.documentId !== knownId) {
-        knownId = repository.documentId;
-        this.rememberDocument({
-          id: knownId,
-          title: repository.title,
-          updatedAt: repository.updatedAt,
-        });
-      }
-      // An edit or a save moves the document's last-edited time, so the sidebar can re-order it.
-      if (knownId) this.touchDocument(knownId, repository.updatedAt);
+      this.upsertDocument(repository);
       this.emit();
     });
 
@@ -247,10 +200,6 @@ export class DocumentManager {
       this._activeRepository = null;
     }
     this.emit();
-  }
-
-  getRepository(localKey: string) {
-    return this._repositories.get(localKey) ?? null;
   }
 
   getRepositoryByDocumentId(documentId: string) {
