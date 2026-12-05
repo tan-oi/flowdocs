@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { CURSOR_ALIAS } from "./alias-doc";
 
 export const chartSchema = z.object({
   type: z
@@ -42,57 +41,6 @@ export const chartSchema = z.object({
     ),
 });
 
-export const generateSchema = z.object({
-  edits: z
-    .array(
-      z.object({
-        kind: z.enum(["insert", "replace", "delete"]),
-        after: z
-          .string()
-          .nullable()
-          .describe(
-            `insert only: the id of the block the new blocks go after, or "${CURSOR_ALIAS}". Null otherwise.`,
-          ),
-        blocks: z
-          .array(
-            z.object({
-              type: z
-                .enum(["heading", "paragraph", "chart"])
-                .describe("What kind of block this is."),
-              text: z
-                .string()
-                .nullable()
-                .describe(
-                  "heading and paragraph only: the block's text. Null for chart.",
-                ),
-              chart: chartSchema
-                .nullable()
-                .describe(
-                  "chart only: the chart to draw. Null for heading and paragraph.",
-                ),
-            }),
-          )
-          .max(5)
-          .describe(
-            "insert only: the blocks to write, in order. Empty otherwise.",
-          ),
-        id: z
-          .string()
-          .nullable()
-          .describe(
-            "replace: the id of the one paragraph or heading to rewrite. delete: the id of the one paragraph, heading or chart to remove. Null for insert.",
-          ),
-        text: z
-          .string()
-          .nullable()
-          .describe(
-            "replace only: that block's full new text. Null otherwise.",
-          ),
-      }),
-    )
-    .min(1),
-});
-
 export const sourcesSchema = z.object({
   blockIds: z.array(z.string().regex(/^b\d+$/)),
   reactiveId: z
@@ -125,5 +73,4 @@ export const refreshTextSchema = reactiveTextSchema.omit({ sources: true });
 export const refreshChartSchema = reactiveChartSchema.omit({ sources: true });
 
 export type AgentChart = z.infer<typeof chartSchema>;
-export type AgentEdit = z.infer<typeof generateSchema>["edits"][number];
 export type AgentSources = z.infer<typeof sourcesSchema>;

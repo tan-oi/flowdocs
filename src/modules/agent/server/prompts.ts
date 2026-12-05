@@ -30,22 +30,19 @@ export function generateMessage(prompt: string, doc: string): string {
   return (
     `Request: ${prompt}\n\n` +
     `Document:\n${doc}\n\n` +
-    `Answer with one or more edits, as few as the request needs. One insert holds at most 5 blocks: for more, use several inserts with the same after, in order.\n` +
-    `- insert: write new blocks. Set after to the id of the block they go after, or "${CURSOR_ALIAS}" for where the user is writing (the usual choice), ` +
-    `and put the new blocks in blocks. Leave id and text null.\n` +
-    `- replace: when the request asks to change, fix, shorten or rewrite something already in the document. ` +
-    `Set id to that one paragraph or heading (a b id) and text to its full new text: copy every part that should stay ` +
-    `word for word and change only what the request asks. Leave after null and blocks empty.\n` +
-    `- delete: when the request asks to remove a whole paragraph, heading or chart. Set id to that block (a b id). ` +
-    `Leave after and text null and blocks empty. To remove only part of a block, use replace.\n` +
-    `Lists, quotes, code blocks and reactive blocks (r ids) can't be replaced or deleted. Leave them as they are and make the other edits.\n` +
-    `A heading or title is always its own block: an insert edit with a block of type heading. ` +
-    `Never put a heading inside a paragraph's text, and never use line breaks in text: one block is one paragraph or one heading.\n` +
-    `A chart is its own block too: a block of type chart with chart filled in and text null. Use one when the request asks for a chart or graph, ` +
-    `and take every number from the document or the request. Charts can't show negative numbers: if any number is below 0, write it as text instead. ` +
-    `A chart can't be replaced: to change one, delete it and insert the new chart after it.\n` +
-    `To write in two places, use two insert edits. To change or remove two blocks, use one edit for each. ` +
-    `Never replace or delete the same block twice.`
+    `Make the change with your tools, as few edits as the request needs. Your edits are shown to the user as suggestions to accept or reject.\n` +
+    `- insert_blocks: write new blocks after a block, or after "${CURSOR_ALIAS}" for where the user is writing (the usual choice). ` +
+    `One call holds at most 5 blocks: for more, call it again with after set to the last n id it returned.\n` +
+    `- rewrite_block: when the request asks to change, fix, shorten or rewrite something already in the document. One call per block.\n` +
+    `- delete_block: when the request asks to remove a whole paragraph, heading or chart.\n` +
+    `Lists, quotes, code blocks and reactive blocks (r ids) can't be rewritten or deleted. Leave them as they are and make the other edits.\n` +
+    `A heading or title is always its own block. Never put a heading inside a paragraph's text.\n` +
+    `Use a chart block when the request asks for a chart or graph, and take every number from the document or the request. ` +
+    `Charts can't show negative numbers: if any number is below 0, write it as text instead. ` +
+    `A chart can't be rewritten: to change one, delete it and insert the new chart after it.\n` +
+    `If a tool returns ok: false, read the error, fix the call and try again.\n` +
+    `When you made more than one edit, call read_document once at the end and fix anything that is wrong or out of order. ` +
+    `Then stop and answer with one short sentence that says what you changed.`
   );
 }
 
