@@ -11,14 +11,19 @@ export type GenerateEdit =
   | { kind: "insert"; afterId: string | null; blocks: GeneratedBlock[] }
   | { kind: "replace"; targetId: string; text: string }
   | { kind: "delete"; targetId: string };
-export type GenerateRun = { kind: "done"; edits: GenerateEdit[] };
+export type Answer = { question: string; answer: string };
+// Saved on the block while the agent waits: its question and the answers it already got.
+export type Pending = { question: string; answers: Answer[] };
+export type Asked = { kind: "asked"; question: string };
+export type GenerateRun = { kind: "done"; edits: GenerateEdit[] } | Asked;
 export type ReactiveRun =
   | {
       kind: "done";
       output: string;
       sourceIds: string[];
       format: ReactiveFormat;
-    };
+    }
+  | Asked;
 export type RefreshResult = { output: string };
 export type OnStep = (text: string) => void;
 // The route streams these as one JSON object per line.

@@ -4,7 +4,10 @@ import { RefreshCw, Trash2 } from "lucide-react";
 import { SaveDot } from "@/components/flow/save-dot";
 import { Button } from "@/components/ui/button";
 import { runGenerateBlock } from "@/src/modules/agent/start";
+import type { Pending } from "@/src/modules/agent/server/types";
 import { useEditorApiContext } from "../../api/editor-api-context";
+import { AgentQuestion } from "../shared/agent-question";
+import { AgentStep } from "../shared/agent-step";
 import { BlockPrompt } from "../shared/block-prompt";
 import { moveCaret } from "../shared/move-caret";
 
@@ -16,17 +19,35 @@ export function GenerateView({
 }: ReactNodeViewProps) {
   const api = useEditorApiContext();
   const id: string = node.attrs.id;
-  const [prompt, setPrompt] = useState("");
+  // Kept on the block until the run finishes, so the question survives a reload.
+  const pending: Pending | null = node.attrs.pending;
+  const [prompt, setPrompt] = useState<string>(node.attrs.prompt);
+  const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
+  const [step, setStep] = useState("");
+  // The question card opens by itself only when the question has just arrived.
+  const [justAsked, setJustAsked] = useState(false);
 
-  const write = async (text: string) => {
+  const write = async (text: string, answer?: string) => {
     setError("");
+    setStep("");
+    setRunning(true);
     try {
-      await runGenerateBlock(api, id, text);
+      const answers =
+        pending && answer
+          ? [...pending.answers, { question: pending.question, answer }]
+          : [];
+      const question = await runGenerateBlock(api, id, text, setStep, answers);
+      if (question) {
+        api.setPending(id, { prompt: text, pending: { question, answers } });
+        setJustAsked(true);
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong. Try again.",
       );
+    } finally {
+      setRunning(false);
     }
   };
 
@@ -60,13 +81,35 @@ export function GenerateView({
     );
   }
 
+  if (pending && !running) {
+    return (
+      <NodeViewWrapper contentEditable={false} className="relative">
+        <p className="text-quiet">{prompt}</p>
+        <AgentQuestion
+          key={pending.question}
+          question={pending.question}
+          error={error}
+          defaultOpen={justAsked || Boolean(error)}
+          onAnswer={(answer) => void write(prompt, answer)}
+        />
+      </NodeViewWrapper>
+    );
+  }
+
+  // Nothing running and no question: never leave the block on "working".
+  const problem = error || (running ? "" : "Couldn't finish. Try again.");
+
   return (
     <NodeViewWrapper contentEditable={false} className="relative">
-      <SaveDot state={error ? "failed" : "working"} className="top-2 -left-7" />
+      <SaveDot
+        state={problem ? "failed" : "working"}
+        className="top-2 -left-7"
+      />
       <p className="text-quiet">{prompt}</p>
-      {error && (
+      {!problem && <AgentStep text={step} />}
+      {problem && (
         <div className="mt-1 flex items-center gap-1 text-sm text-quiet">
-          <span className="mr-1">{error}</span>
+          <span className="mr-1">{problem}</span>
           <Button
             variant="ghost"
             size="icon-sm"

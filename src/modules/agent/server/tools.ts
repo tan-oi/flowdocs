@@ -66,6 +66,35 @@ export function calculateTool(onStep: OnStep) {
   });
 }
 
+export const MAX_ANSWERS = 5;
+
+// The run stops after this call and the question goes to the browser.
+export function askUserTool(onStep: OnStep, onAsk: (question: string) => void) {
+  return createTool({
+    id: "ask_user",
+    description:
+      "Ask the user one short question when the request is unclear in a way that changes the result, and you cannot do it well without the answer. Most requests are clear: then never ask.",
+    inputSchema: z.object({
+      question: z
+        .string()
+        .trim()
+        .min(1)
+        .describe(
+          "One short question, with the choices when there are some. Example: Units or revenue?",
+        ),
+    }),
+    execute: async ({ question }) => {
+      onAsk(question);
+      onStep("Asking you a question");
+      return {
+        ok: true,
+        message:
+          "The question is shown to the user. Their answer comes in the next message.",
+      };
+    },
+  });
+}
+
 function editActions(workspace: Workspace) {
   return {
     insert_blocks: ({ after, blocks }: z.infer<typeof insertInput>): Result => {

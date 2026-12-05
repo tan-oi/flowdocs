@@ -6,6 +6,13 @@ export const GenerateNode = Node.create({
   group: "block",
   atom: true,
 
+  addAttributes() {
+    return {
+      prompt: { default: "", rendered: false },
+      pending: { default: null, rendered: false },
+    };
+  },
+
   parseHTML() {
     return [{ tag: "div[data-generate]" }];
   },

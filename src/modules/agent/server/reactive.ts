@@ -9,9 +9,10 @@ import {
   toChartOutput,
 } from "./chart";
 import { AgentError } from "./errors";
-import { calculateTool, reported } from "./tools";
+import { askUserTool, calculateTool, MAX_ANSWERS, reported } from "./tools";
 import { reactiveText } from "./utils";
 import {
+  answersSection,
   CHART_RULE,
   NEW_CHART_RULE,
   REACTIVE_TOOLS_RULE,
@@ -32,6 +33,7 @@ import type {
   OnStep,
   ReactiveRun,
   RefreshResult,
+  Answer,
 } from "./types";
 
 const MAX_STEPS = 6;
@@ -44,9 +46,11 @@ export async function writeReactive(
   prompt: string,
   snapshot: DocBlock[],
   onStep: OnStep,
+  answers: Answer[] = [],
 ): Promise<ReactiveRun> {
   const { doc, toId } = aliasDoc(snapshot);
   let result: Written | null = null;
+  let question: string | null = null;
 
   const toIds = ({
     blockIds,
@@ -122,22 +126,27 @@ export async function writeReactive(
     },
   });
 
-  onStep("Reading the document");
+  onStep(answers.length > 0 ? "Reading your answer" : "Reading the document");
   const { cutOff } = await runWithTools(
     access,
-    `${writeReactiveMessage(prompt, doc)}\n${WRITE_CHART_RULE}\n${NEW_CHART_RULE}\n${REACTIVE_TOOLS_RULE}`,
+    `${writeReactiveMessage(prompt, doc)}\n${WRITE_CHART_RULE}\n${NEW_CHART_RULE}\n${REACTIVE_TOOLS_RULE}` +
+      answersSection(answers),
     {
       calculate: calculateTool(onStep),
       submit_text: submitText,
       submit_chart: submitChart,
+      ...(answers.length < MAX_ANSWERS && {
+        ask_user: askUserTool(onStep, (asked) => (question = asked)),
+      }),
     },
     {
       maxSteps: MAX_STEPS,
       effort: "medium",
-      isDone: () => result !== null,
+      isDone: () => result !== null || question !== null,
     },
   );
   if (result) return result;
+  if (question !== null) return { kind: "asked", question };
   throw new AgentError(
     cutOff
       ? "The agent ran out of steps before it finished. Try again."

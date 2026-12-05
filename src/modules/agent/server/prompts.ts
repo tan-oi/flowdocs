@@ -1,4 +1,8 @@
 import { CURSOR_ALIAS } from "./alias-doc";
+import type { Answer } from "./types";
+
+const ASK_RULE =
+  "If the request is unclear in a way that changes the result, for example which measure to use, call ask_user once with one short question instead of guessing. Most requests are clear: then never ask.";
 
 export const INSTRUCTIONS = [
   "You write content for a document editor.",
@@ -50,6 +54,7 @@ export function generateMessage(prompt: string, doc: string): string {
     `A chart can't be rewritten: to change one, delete it and insert the new chart after it.\n` +
     `Use calculate for every number you work out, such as a total, a difference or an average. Never do the math yourself.\n` +
     `If a tool returns ok: false, read the error, fix the call and try again.\n` +
+    `${ASK_RULE} Ask before you make any edit.\n` +
     `When you made more than one edit, call read_document once at the end and fix anything that is wrong or out of order. ` +
     `Then stop and answer with one short sentence that says what you changed.`
   );
@@ -70,7 +75,8 @@ export function writeReactiveMessage(prompt: string, doc: string): string {
 export const REACTIVE_TOOLS_RULE =
   "Use calculate for every number you work out, such as a total, a difference or an average. Never do the math yourself. " +
   "Choose the format: call submit_chart when the instruction asks for a chart, graph or plot, or compares several numbers, such as sales by region. Otherwise call submit_text. The chart rules above apply only to submit_chart. " +
-  "If submit_text or submit_chart returns ok: false, read the error, fix it and call it again. After it returns ok: true, stop.";
+  "If submit_text or submit_chart returns ok: false, read the error, fix it and call it again. After it returns ok: true, stop. " +
+  ASK_RULE;
 
 export function refreshReactiveMessage(
   prompt: string,
@@ -84,4 +90,13 @@ export function refreshReactiveMessage(
     `Update it so it matches the sources now. Keep the same form, length and tone, and change only what the new sources require.\n` +
     REACTIVE_RULE
   );
+}
+
+export function answersSection(answers: Answer[]): string {
+  if (answers.length === 0) return "";
+  const lines = answers.map(
+    ({ question, answer }) =>
+      `- You asked: ${question} The user answered: ${answer}`,
+  );
+  return `\n\nYou already asked the user, and these answers are final. Follow them and never ask these again:\n${lines.join("\n")}`;
 }

@@ -256,9 +256,32 @@ export class EditorApi {
     return dependencies;
   }
 
+  // The agent's open question lives on its block. Like the agent's output, it
+  // stays off the undo history: Cmd+Z only undoes what the user did.
+  setPending(id: string, attrs: Record<string, unknown>): boolean {
+    const found = this.#findBlock(id);
+    if (!found) return false;
+    const tr = this.#editor.state.tr
+      .setNodeMarkup(found.pos, undefined, { ...found.node.attrs, ...attrs })
+      .setMeta("addToHistory", false);
+    this.#dispatch(tr);
+    return true;
+  }
+
+  // A finished run also clears a question the agent was waiting on.
   applyGeneration(
     id: string,
-    { output, dependencies }: { output: string; dependencies: Dependency[] },
+    {
+      output,
+      dependencies,
+      format,
+      prompt,
+    }: {
+      output: string;
+      dependencies: Dependency[];
+      format?: ReactiveFormat;
+      prompt?: string;
+    },
   ): boolean {
     const found = this.#findReactive(id);
     if (!found) return false;
@@ -267,6 +290,9 @@ export class EditorApi {
         ...found.node.attrs,
         output,
         dependencies,
+        pending: null,
+        ...(format && { format }),
+        ...(prompt && { prompt }),
       })
       .setMeta("addToHistory", false);
     this.#dispatch(tr);
