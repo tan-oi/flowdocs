@@ -2,6 +2,7 @@ import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { CURSOR_ALIAS } from "./alias-doc";
 import { checkChart, hasNegative } from "./chart";
+import { evaluate } from "./math";
 import { chartSchema } from "./schemas";
 import type { GeneratedBlock, OnStep } from "./types";
 import { withoutIds } from "./utils";
@@ -42,6 +43,29 @@ export function reported(onStep: OnStep, step: string, result: Result) {
   return result;
 }
 
+export function calculateTool(onStep: OnStep) {
+  return createTool({
+    id: "calculate",
+    description:
+      "Work out arithmetic exactly: + - * / and brackets. Use it for every total, difference, average or percentage instead of doing the math yourself.",
+    inputSchema: z.object({
+      expression: z.string().describe("For example: (120 + 95 + 140) / 3"),
+    }),
+    execute: async ({ expression }) => {
+      try {
+        const value = evaluate(expression);
+        onStep(`Calculating ${shorten(expression)}`);
+        return { ok: true, value };
+      } catch (err) {
+        return reported(onStep, "", {
+          ok: false,
+          error: err instanceof Error ? err.message : "Invalid expression.",
+        });
+      }
+    },
+  });
+}
+
 function editActions(workspace: Workspace) {
   return {
     insert_blocks: ({ after, blocks }: z.infer<typeof insertInput>): Result => {
@@ -62,6 +86,8 @@ function editActions(workspace: Workspace) {
 export function editingTools(workspace: Workspace, onStep: OnStep) {
   const actions = editActions(workspace);
   return {
+    calculate: calculateTool(onStep),
+
     read_document: createTool({
       id: "read_document",
       description:
@@ -142,4 +168,9 @@ function cleanText(text: string | null): { text: string } | { error: string } {
         "The text has a line break. One block is one paragraph or one heading: split it into several blocks.",
     };
   return { text: cleaned };
+}
+
+function shorten(expression: string): string {
+  const flat = expression.replace(/\s+/g, " ").trim();
+  return flat.length > 40 ? `${flat.slice(0, 39)}…` : flat;
 }

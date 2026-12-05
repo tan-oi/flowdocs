@@ -40,6 +40,7 @@ export function generateMessage(prompt: string, doc: string): string {
     `Use a chart block when the request asks for a chart or graph, and take every number from the document or the request. ` +
     `Charts can't show negative numbers: if any number is below 0, write it as text instead. ` +
     `A chart can't be rewritten: to change one, delete it and insert the new chart after it.\n` +
+    `Use calculate for every number you work out, such as a total, a difference or an average. Never do the math yourself.\n` +
     `If a tool returns ok: false, read the error, fix the call and try again.\n` +
     `When you made more than one edit, call read_document once at the end and fix anything that is wrong or out of order. ` +
     `Then stop and answer with one short sentence that says what you changed.`
