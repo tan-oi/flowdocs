@@ -1,15 +1,47 @@
-import { Agent } from "@mastra/core/agent";
+import { Agent, type ToolsInput } from "@mastra/core/agent";
 import { z } from "zod";
 import { INSTRUCTIONS } from "./prompts";
 import type { Access } from "./types";
 
-function agentFor({ apiKey, model }: Access) {
+function agentFor({ apiKey, model }: Access, tools: ToolsInput = {}) {
   return new Agent({
     id: "flowdocs-agent",
     name: "FlowDocs agent",
     instructions: INSTRUCTIONS,
     model: { id: `openrouter/${model}`, apiKey },
+    tools,
   });
+}
+
+// Tool calls run one at a time: they edit the same working copy, in order.
+// isDone ends the loop early, once a tool has the final result or a question.
+// cutOff lists the tools the agent was still calling when maxSteps stopped it,
+// or is null when it finished or isDone stopped it.
+export async function runWithTools(
+  access: Access,
+  message: string,
+  tools: ToolsInput,
+  {
+    maxSteps,
+    effort = "low",
+    isDone,
+  }: {
+    maxSteps: number;
+    effort?: "low" | "medium";
+    isDone?: () => boolean;
+  },
+): Promise<{ cutOff: string[] | null }> {
+  const result = await agentFor(access, tools).generate(message, {
+    maxSteps,
+    stopWhen: isDone && (() => isDone()),
+    toolCallConcurrency: 1,
+    providerOptions: { openrouter: { reasoning: { effort } } },
+  });
+  const calls =
+    result.steps.at(-1)?.toolCalls.map((call) => call.payload.toolName) ?? [];
+  const stopped =
+    result.steps.length >= maxSteps && calls.length > 0 && !isDone?.();
+  return { cutOff: stopped ? calls : null };
 }
 
 export async function ask<T extends z.ZodType>(
