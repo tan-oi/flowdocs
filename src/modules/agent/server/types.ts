@@ -1,4 +1,5 @@
 import type { ChartSpec } from "../../charts/spec";
+import type { ReactiveFormat } from "../../editor/api/types";
 import type { ModelId } from "../models";
 
 export type Access = { apiKey: string; model: ModelId };
@@ -10,6 +11,12 @@ export type GenerateEdit =
   | { kind: "replace"; targetId: string; text: string }
   | { kind: "delete"; targetId: string };
 export type GenerateRun = { kind: "done"; edits: GenerateEdit[] };
-export type ReactiveResult = { output: string; sourceIds: string[] };
+export type ReactiveRun =
+  | {
+      kind: "done";
+      output: string;
+      sourceIds: string[];
+      format: ReactiveFormat;
+    };
 export type RefreshResult = { output: string };
 export type OnStep = (text: string) => void;

@@ -69,6 +69,12 @@ export const reactiveChartSchema = z.object({
     ),
 });
 
+export const writeChartSchema = reactiveChartSchema.extend({
+  chart: chartSchema
+    .nullable()
+    .describe("Null when there are no numbers to chart for the instruction."),
+});
+
 export const refreshTextSchema = reactiveTextSchema.omit({ sources: true });
 export const refreshChartSchema = reactiveChartSchema.omit({ sources: true });
 

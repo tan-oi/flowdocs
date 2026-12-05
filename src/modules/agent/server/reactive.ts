@@ -1,52 +1,148 @@
+import { createTool } from "@mastra/core/tools";
 import type { ReactiveFormat } from "../../editor/api/types";
-import { ask } from "./agent";
+import { ask, runWithTools } from "./agent";
 import { aliasDoc, type DocBlock } from "./alias-doc";
-import { describePrevious, toChartOutput } from "./chart";
+import {
+  checkChart,
+  describePrevious,
+  hasNegative,
+  toChartOutput,
+} from "./chart";
+import { AgentError } from "./errors";
+import { calculateTool, reported } from "./tools";
 import { reactiveText } from "./utils";
 import {
   CHART_RULE,
   NEW_CHART_RULE,
+  REACTIVE_TOOLS_RULE,
   refreshReactiveMessage,
   SAME_CHART_RULE,
+  WRITE_CHART_RULE,
   writeReactiveMessage,
 } from "./prompts";
 import {
-  reactiveChartSchema,
   reactiveTextSchema,
   refreshChartSchema,
   refreshTextSchema,
+  writeChartSchema,
   type AgentSources,
 } from "./schemas";
-import type { Access, ReactiveResult, RefreshResult } from "./types";
+import type {
+  Access,
+  OnStep,
+  ReactiveRun,
+  RefreshResult,
+} from "./types";
 
+const MAX_STEPS = 6;
+
+type Written = Extract<ReactiveRun, { kind: "done" }>;
+
+// The agent picks the format: submit_text for a sentence, submit_chart for a chart.
 export async function writeReactive(
   access: Access,
   prompt: string,
-  format: ReactiveFormat,
   snapshot: DocBlock[],
-): Promise<ReactiveResult> {
+  onStep: OnStep,
+): Promise<ReactiveRun> {
   const { doc, toId } = aliasDoc(snapshot);
-  const message = writeReactiveMessage(prompt, doc);
-  const toIds = ({ blockIds, reactiveId }: AgentSources) => {
+  let result: Written | null = null;
+
+  const toIds = ({
+    blockIds,
+    reactiveId,
+  }: AgentSources): { ids: string[] } | { error: string } => {
     const aliases = reactiveId ? [...blockIds, reactiveId] : blockIds;
-    return [...new Set(aliases.flatMap((alias) => toId(alias) ?? []))];
+    const unknown = aliases.filter((alias) => !toId(alias));
+    if (unknown.length > 0)
+      return {
+        error: `These sources are not in the document: ${unknown.join(", ")}.`,
+      };
+    return { ids: [...new Set(aliases.map((alias) => toId(alias)!))] };
   };
 
-  if (format === "text") {
-    const { output, sources } = await ask(access, message, reactiveTextSchema);
-    return { output: reactiveText(output), sourceIds: toIds(sources) };
-  }
+  const submitText = createTool({
+    id: "submit_text",
+    description:
+      "Save the finished text for this block. Use it unless the instruction asks for a chart, graph or plot, or compares several numbers.",
+    inputSchema: reactiveTextSchema,
+    execute: async ({ output, sources }) => {
+      const sourceIds = toIds(sources);
+      if ("error" in sourceIds)
+        return reported(onStep, "", { ok: false, error: sourceIds.error });
+      const text = cleanOutput(output);
+      if (!text)
+        return reported(onStep, "", {
+          ok: false,
+          error: "The output is empty.",
+        });
+      result = {
+        kind: "done",
+        output: text,
+        sourceIds: sourceIds.ids,
+        format: "text",
+      };
+      return reported(onStep, "Writing the block", {
+        ok: true,
+        message: "Saved.",
+      });
+    },
+  });
 
-  const { chart, missing, sources } = await ask(
+  const submitChart = createTool({
+    id: "submit_chart",
+    description:
+      "Save the finished chart for this block. Use it when the instruction asks for a chart, graph or plot, or compares several numbers, such as sales by region.",
+    inputSchema: writeChartSchema,
+    execute: async ({ chart, missing, sources }) => {
+      const sourceIds = toIds(sources);
+      if ("error" in sourceIds)
+        return reported(onStep, "", { ok: false, error: sourceIds.error });
+      if (chart && hasNegative(chart))
+        return reported(onStep, "", {
+          ok: false,
+          error:
+            "Charts can't show negative numbers. Use submit_text and write these numbers as text instead.",
+        });
+      if (chart) {
+        const checked = checkChart(chart);
+        if ("error" in checked)
+          return reported(onStep, "", { ok: false, error: checked.error });
+      }
+      result = {
+        kind: "done",
+        output: toChartOutput(chart, missing),
+        sourceIds: sourceIds.ids,
+        format: "chart",
+      };
+      return reported(onStep, "Drawing the chart", {
+        ok: true,
+        message: "Saved.",
+      });
+    },
+  });
+
+  onStep("Reading the document");
+  const { cutOff } = await runWithTools(
     access,
-    `${message}\n${CHART_RULE}\n${NEW_CHART_RULE}`,
-    reactiveChartSchema,
-    "medium",
+    `${writeReactiveMessage(prompt, doc)}\n${WRITE_CHART_RULE}\n${NEW_CHART_RULE}\n${REACTIVE_TOOLS_RULE}`,
+    {
+      calculate: calculateTool(onStep),
+      submit_text: submitText,
+      submit_chart: submitChart,
+    },
+    {
+      maxSteps: MAX_STEPS,
+      effort: "medium",
+      isDone: () => result !== null,
+    },
   );
-  return {
-    output: toChartOutput(chart, missing),
-    sourceIds: toIds(sources),
-  };
+  if (result) return result;
+  throw new AgentError(
+    cutOff
+      ? "The agent ran out of steps before it finished. Try again."
+      : "The agent did not finish this block. Try again.",
+  );
 }
 
 export async function refreshReactive(
@@ -75,4 +171,12 @@ export async function refreshReactive(
     "medium",
   );
   return { output: toChartOutput(chart, missing) };
+}
+
+function cleanOutput(output: string): string | null {
+  try {
+    return reactiveText(output);
+  } catch {
+    return null;
+  }
 }

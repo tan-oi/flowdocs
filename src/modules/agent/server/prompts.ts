@@ -10,8 +10,16 @@ export const INSTRUCTIONS = [
 const REACTIVE_RULE =
   "Answer every part of the instruction that the document supports. If it does not contain some or all of what the instruction asks for, say what is missing in one plain sentence. Do only what the instruction asks: do not calculate new figures, such as a total, a difference or a surplus, unless it asks for them. Never describe this block, its layout, or how it updates.";
 
-export const CHART_RULE =
-  "Chart only numbers the instruction covers. Every number must be stated in the document, or calculated from its numbers when the instruction asks for that. Never guess. Every row has exactly one number for every series. If a series has no numbers at all, leave out that series. If only some rows lack a number, leave out those rows. Never fill a gap with 0. If any number to chart is below 0, set chart to null and say in missing that charts can't show negative numbers. If there are no numbers to chart, set chart to null and say what is missing in missing. When there is a chart, set missing to null and never put notes in labels.";
+const CHART_NUMBERS =
+  "Chart only numbers the instruction covers. Every number must be stated in the document, or calculated from its numbers when the instruction asks for that. Never guess. Every row has exactly one number for every series. If a series has no numbers at all, leave out that series. If only some rows lack a number, leave out those rows. Never fill a gap with 0.";
+const CHART_EMPTY =
+  "If there are no numbers to chart, set chart to null and say what is missing in missing. When there is a chart, set missing to null and never put notes in labels.";
+
+// Refresh keeps a chart a chart, so negative numbers become an empty chart with a note.
+export const CHART_RULE = `${CHART_NUMBERS} If any number to chart is below 0, set chart to null and say in missing that charts can't show negative numbers. ${CHART_EMPTY}`;
+
+// A first write picks its format, so negative numbers go to text instead.
+export const WRITE_CHART_RULE = `${CHART_NUMBERS} If any number to chart is below 0, never call submit_chart: call submit_text and write the numbers as text. ${CHART_EMPTY}`;
 
 export const NEW_CHART_RULE =
   "For a simple list of numbers, use one series and one row per item.";
@@ -58,6 +66,11 @@ export function writeReactiveMessage(prompt: string, doc: string): string {
     REACTIVE_RULE
   );
 }
+
+export const REACTIVE_TOOLS_RULE =
+  "Use calculate for every number you work out, such as a total, a difference or an average. Never do the math yourself. " +
+  "Choose the format: call submit_chart when the instruction asks for a chart, graph or plot, or compares several numbers, such as sales by region. Otherwise call submit_text. The chart rules above apply only to submit_chart. " +
+  "If submit_text or submit_chart returns ok: false, read the error, fix it and call it again. After it returns ok: true, stop.";
 
 export function refreshReactiveMessage(
   prompt: string,
