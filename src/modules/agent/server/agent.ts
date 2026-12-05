@@ -35,6 +35,7 @@ export async function runWithTools(
     maxSteps,
     stopWhen: isDone && (() => isDone()),
     toolCallConcurrency: 1,
+    abortSignal: access.signal,
     providerOptions: { openrouter: { reasoning: { effort } } },
   });
   const calls =
@@ -52,6 +53,7 @@ export async function ask<T extends z.ZodType>(
 ): Promise<z.infer<T>> {
   const result = await agentFor(access).generate(message, {
     structuredOutput: { schema },
+    abortSignal: access.signal,
     providerOptions: { openrouter: { reasoning: { effort } } },
   });
   return result.object as z.infer<T>;
