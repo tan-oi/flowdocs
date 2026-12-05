@@ -1,6 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import type { ReactiveFormat } from "../../editor/api/types";
-import { ask, runWithTools } from "./agent";
+import { ask, logEmptyRun, runWithTools } from "./agent";
 import { aliasDoc, type DocBlock } from "./alias-doc";
 import {
   checkChart,
@@ -127,7 +127,7 @@ export async function writeReactive(
   });
 
   onStep(answers.length > 0 ? "Reading your answer" : "Reading the document");
-  const { cutOff } = await runWithTools(
+  const run = await runWithTools(
     access,
     `${writeReactiveMessage(prompt, doc)}\n${WRITE_CHART_RULE}\n${NEW_CHART_RULE}\n${REACTIVE_TOOLS_RULE}` +
       answersSection(answers),
@@ -147,8 +147,9 @@ export async function writeReactive(
   );
   if (result) return result;
   if (question !== null) return { kind: "asked", question };
+  logEmptyRun("reactive", run);
   throw new AgentError(
-    cutOff
+    run.cutOff
       ? "The agent ran out of steps before it finished. Try again."
       : "The agent did not finish this block. Try again.",
   );
