@@ -49,7 +49,7 @@ export function ReactiveMenu({
   issue,
   isChart,
 }: ReactiveMenuProps) {
-  const tone = busy ? "text-primary" : issue ? "text-error" : "text-quiet";
+  const tone = !busy && issue ? "text-error" : "text-quiet";
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const afterClose = useRef<(() => void) | null>(null);
 
@@ -75,7 +75,7 @@ export function ReactiveMenu({
           {busy ? (
             <span
               key={busyLabel}
-              className="animate-in duration-300 ease-out fade-in"
+              className="shimmer font-medium shimmer-color-primary"
             >
               {busyLabel}…
             </span>

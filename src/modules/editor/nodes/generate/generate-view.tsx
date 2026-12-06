@@ -105,8 +105,10 @@ export function GenerateView({
         state={problem ? "failed" : "working"}
         className="top-2 -left-7"
       />
-      <p className="text-quiet">{prompt}</p>
-      {!problem && <AgentStep text={step} />}
+      <p className="text-quiet">
+        {prompt}
+        {!problem && <AgentStep text={step} />}
+      </p>
       {problem && (
         <div className="mt-1 flex items-center gap-1 text-sm text-quiet">
           <span className="mr-1">{problem}</span>
