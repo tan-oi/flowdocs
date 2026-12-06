@@ -23,7 +23,6 @@ export const ReactiveNode = Node.create({
       },
       pending: {
         default: null,
-        rendered: false,
       },
     };
   },

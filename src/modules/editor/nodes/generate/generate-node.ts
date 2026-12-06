@@ -8,8 +8,8 @@ export const GenerateNode = Node.create({
 
   addAttributes() {
     return {
-      prompt: { default: "", rendered: false },
-      pending: { default: null, rendered: false },
+      prompt: { default: "" },
+      pending: { default: null },
     };
   },
 
