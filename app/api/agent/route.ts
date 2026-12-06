@@ -7,8 +7,12 @@ import {
 import { KEY_HEADER, MODEL_HEADER } from "@/src/modules/agent/api-key";
 import { toModel } from "@/src/modules/agent/models";
 import { AgentError } from "@/src/modules/agent/server/errors";
-import { MAX_ANSWERS } from "@/src/modules/agent/server/tools";
-import type { AgentEvent, OnStep } from "@/src/modules/agent/server/types";
+import { MAX_ANSWERS } from "@/src/modules/agent/server/tools/ask-user";
+import type {
+  Access,
+  AgentEvent,
+  OnStep,
+} from "@/src/modules/agent/server/types";
 
 const NO_KEY =
   "Add your OpenRouter key under the key icon in the sidebar to use the agent.";
@@ -44,6 +48,7 @@ const agentRequest = z.discriminatedUnion("mode", [
     previousOutput: z.string(),
   }),
 ]);
+type AgentRequest = z.infer<typeof agentRequest>;
 
 export async function POST(request: Request) {
   const apiKey = request.headers.get(KEY_HEADER)?.trim();
@@ -71,38 +76,48 @@ export async function POST(request: Request) {
 
   const body = input.data;
   return streamEvents(
-    (onStep) =>
-      body.mode === "generate"
-        ? generateEdits(
-            access,
-            body.prompt,
-            body.snapshot,
-            onStep,
-            body.answers,
-          )
-        : body.mode === "reactive"
-          ? writeReactive(
-              access,
-              body.prompt,
-              body.snapshot,
-              onStep,
-              body.answers,
-            )
-          : refreshReactive(
-              access,
-              body.prompt,
-              body.format,
-              body.snapshot,
-              body.previousOutput,
-            ),
+    (onStep) => runMode(access, body, onStep),
     request.signal,
   );
+}
+
+function runMode(
+  access: Access,
+  body: AgentRequest,
+  onStep: OnStep,
+): Promise<unknown> {
+  switch (body.mode) {
+    case "generate":
+      return generateEdits(
+        access,
+        body.prompt,
+        body.snapshot,
+        onStep,
+        body.answers,
+      );
+    case "reactive":
+      return writeReactive(
+        access,
+        body.prompt,
+        body.snapshot,
+        onStep,
+        body.answers,
+      );
+    case "refresh":
+      return refreshReactive(
+        access,
+        body.prompt,
+        body.format,
+        body.snapshot,
+        body.previousOutput,
+      );
+  }
 }
 
 // One JSON object per line: steps while the agent works, then done or error.
 // After the visitor leaves, sends are dropped and the aborted run ends quietly.
 function streamEvents(
-  run: (onStep: OnStep) => Promise<unknown>,
+  runAgent: (onStep: OnStep) => Promise<unknown>,
   signal: AbortSignal,
 ): Response {
   const encoder = new TextEncoder();
@@ -114,8 +129,9 @@ function streamEvents(
           controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         } catch {}
       };
+      const onStep: OnStep = (text) => send({ type: "step", text });
       try {
-        const data = await run((text) => send({ type: "step", text }));
+        const data = await runAgent(onStep);
         send({ type: "done", data });
       } catch (err) {
         if (signal.aborted) return;

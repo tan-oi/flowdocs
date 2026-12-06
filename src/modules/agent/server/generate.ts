@@ -1,10 +1,11 @@
-import { logEmptyRun, runWithTools } from "./agent";
+import { generateAgent, generateTools } from "./agents";
 import type { DocBlock } from "./alias-doc";
 import { answersSection, generateMessage, leaksPrompt } from "./prompts";
-import { askUserTool, editingTools, MAX_ANSWERS } from "./tools";
 import type { Access, Answer, GenerateRun, OnStep } from "./types";
 import { AgentError } from "./errors";
 import { withoutIds } from "./utils";
+import { logEmptyRun, runWithTools } from "./run";
+import { activeTools } from "./tools/ask-user";
 import { createWorkspace } from "./workspace";
 
 const MAX_STEPS = 10;
@@ -23,15 +24,16 @@ export async function generateEdits(
 
   onStep(answers.length > 0 ? "Reading your answer" : "Reading the document");
   const run = await runWithTools(
+    generateAgent,
     access,
     generateMessage(prompt, workspace.read()) + answersSection(answers),
+    { onAsk: (asked) => (question = asked), workspace },
     {
-      ...editingTools(workspace, onStep),
-      ...(answers.length < MAX_ANSWERS && {
-        ask_user: askUserTool(onStep, (asked) => (question = asked)),
-      }),
+      onStep,
+      maxSteps: MAX_STEPS,
+      activeTools: activeTools(generateTools, answers),
+      isDone: () => question !== null,
     },
-    { maxSteps: MAX_STEPS, isDone: () => question !== null },
   );
 
   if (question !== null) return { kind: "asked", question };

@@ -24,6 +24,7 @@ export type ReactiveRun =
       format: ReactiveFormat;
     }
   | Asked;
+export type Written = Extract<ReactiveRun, { kind: "done" }>;
 export type RefreshResult = { output: string };
 export type OnStep = (text: string) => void;
 // The route streams these as one JSON object per line.
