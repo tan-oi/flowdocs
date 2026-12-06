@@ -1,4 +1,5 @@
 import { CURSOR_ALIAS } from "./alias-doc";
+import { MAX_ANSWERS } from "./tools/ask-user";
 import type { Answer } from "./types";
 
 const ASK_RULE =
@@ -82,8 +83,8 @@ export function writeReactiveMessage(prompt: string, doc: string): string {
     `and set reactiveId to the one reactive block you used (an r id, like r1), or null. Use at most one reactive block.\n` +
     `Use normal blocks by default. Use a reactive block only when the instruction refers to it, or needs a result that only it states, such as a total it calculated. ` +
     `If the normal blocks it was written from are enough, use those instead. Never list a reactive block and the blocks it was written from for the same fact.\n` +
-    REACTIVE_RULE
     `Take each fact from the block that states it directly. Use a summary or a chart only when no other block states that fact.\n` +
+    REACTIVE_RULE
   );
 }
 
@@ -113,7 +114,12 @@ export function answersSection(answers: Answer[]): string {
     ({ question, answer }) =>
       `- You asked: ${question} The user answered: ${answer}`,
   );
-  return `\n\nYou already asked the user, and these answers are final. Follow them and never ask these again:\n${lines.join("\n")}`;
+  // ask_user is hidden from this run (activeTools), so the rules that say to call it must not apply.
+  const noMoreQuestions =
+    answers.length >= MAX_ANSWERS
+      ? "\nYou can't ask the user anything more: ask_user is gone. Ignore every rule that says to call it. Use these answers and finish the work."
+      : "";
+  return `\n\nYou already asked the user, and these answers are final. Follow them and never ask these again:\n${lines.join("\n")}${noMoreQuestions}`;
 }
 
 // A whole sentence of our own prompt, or a tool name, in a reply means it is quoting the prompt.

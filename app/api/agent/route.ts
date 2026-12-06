@@ -14,6 +14,8 @@ import type {
   OnStep,
 } from "@/src/modules/agent/server/types";
 
+export const maxDuration = 300;
+
 const NO_KEY =
   "Add your OpenRouter key under the key icon in the sidebar to use the agent.";
 
