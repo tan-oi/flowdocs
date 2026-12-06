@@ -2,7 +2,7 @@ import { CURSOR_ALIAS } from "./alias-doc";
 import type { Answer } from "./types";
 
 const ASK_RULE =
-  "If the request is unclear in a way that changes the result, for example which measure to use, call ask_user once with one short question instead of guessing. Most requests are clear: then never ask.";
+  "Most requests are clear: then do the work and never ask. If the request is unclear in a way that changes the result, for example which measure to use, call ask_user once with one short question before you do anything else, instead of guessing.";
 
 export const INSTRUCTIONS = [
   "You write content for a document editor.",
@@ -67,7 +67,7 @@ export function generateMessage(prompt: string, doc: string): string {
     `A chart can't be rewritten: to change one, delete it and insert the new chart after it.\n` +
     `Use calculate for every number you work out, such as a total, a difference or an average. Never do the math yourself.\n` +
     `If a tool returns ok: false, read the error, fix the call and try again.\n` +
-    `${ASK_RULE} Ask before you make any edit.\n` +
+    `${ASK_RULE}\n` +
     `If the document already has what the request asks for, never stop without asking: call ask_user and ask whether to add it anyway.\n` +
     `When you made more than one edit, call read_document once at the end and fix anything that is wrong or out of order. ` +
     `Then stop and answer with one short sentence that says what you changed.`
@@ -83,6 +83,7 @@ export function writeReactiveMessage(prompt: string, doc: string): string {
     `Use normal blocks by default. Use a reactive block only when the instruction refers to it, or needs a result that only it states, such as a total it calculated. ` +
     `If the normal blocks it was written from are enough, use those instead. Never list a reactive block and the blocks it was written from for the same fact.\n` +
     REACTIVE_RULE
+    `Take each fact from the block that states it directly. Use a summary or a chart only when no other block states that fact.\n` +
   );
 }
 
