@@ -1,7 +1,6 @@
 import type { Editor, Range } from "@tiptap/core";
 import {
   ChartColumn,
-  ChartNoAxesColumnIncreasing,
   ChartSpline,
   Code,
   Donut,
@@ -68,7 +67,7 @@ export const slashItems: SlashItem[] = [
   },
   {
     title: "Reactive block",
-    description: "Updates when its sources change",
+    description: "Text or chart that updates when its sources change",
     group: "AI",
     icon: RefreshCcwDot,
     keywords: ["live", "auto", "ai", "update"],
@@ -78,23 +77,6 @@ export const slashItems: SlashItem[] = [
         .focus()
         .deleteRange(range)
         .insertContent([{ type: "reactive" }, { type: "paragraph" }])
-        .run(),
-  },
-  {
-    title: "Reactive chart",
-    description: "Redraws when its sources change",
-    group: "AI",
-    icon: ChartNoAxesColumnIncreasing,
-    keywords: ["live", "auto", "ai", "chart", "graph"],
-    run: ({ editor, range }) =>
-      editor
-        .chain()
-        .focus()
-        .deleteRange(range)
-        .insertContent([
-          { type: "reactive", attrs: { format: "chart" } },
-          { type: "paragraph" },
-        ])
         .run(),
   },
   {

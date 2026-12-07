@@ -9,18 +9,24 @@ import {
   indexSnapshot,
 } from "@/src/modules/reactivity/engine/classify-reactive-blocks";
 import { askForGenerateEdits, askForReactive } from "./agent-client";
-import type { GeneratedBlock } from "./server/types";
+import type { Answer, GeneratedBlock, OnStep } from "./server/types";
 
 export async function runGenerateBlock(
   api: EditorApi,
   generateBlockId: string,
   prompt: string,
-) {
-  const edits = await askForGenerateEdits(
+  onStep?: OnStep,
+  answers: Answer[] = [],
+): Promise<string | null> {
+  const run = await askForGenerateEdits(
     prompt,
     api.getSnapshot(generateBlockId),
+    onStep,
+    answers,
   );
-  if (!api.has(generateBlockId)) return;
+  if (!api.has(generateBlockId)) return null;
+  if (run.kind === "asked") return run.question;
+  const { edits } = run;
 
   const lastInsertedAfter = new Map<string, string>();
   let anyEditApplied = false;
@@ -66,6 +72,7 @@ export async function runGenerateBlock(
     throw new Error("Couldn't apply that change. Try again.");
   api.deleteBlock(generateBlockId);
   if (firstChangedBlockId) api.focusBlock(firstChangedBlockId);
+  return null;
 }
 
 function toNewBlock(block: GeneratedBlock): NewBlock {
@@ -78,20 +85,29 @@ function toNewBlock(block: GeneratedBlock): NewBlock {
   return { type: "paragraph", text: block.text };
 }
 
-export async function startReactive(api: EditorApi, blockId: string) {
+// Returns the agent's question, if it asked one; the view saves it on the block.
+export async function startReactive(
+  api: EditorApi,
+  blockId: string,
+  onStep?: OnStep,
+  answers: Answer[] = [],
+): Promise<string | null> {
   const block = api.getBlock(blockId);
-  if (!block || block.kind !== "reactive" || !block.prompt) return;
+  if (!block || block.kind !== "reactive" || !block.prompt) return null;
 
   const snapshot = api.getSnapshot();
   const dependentIds = findDependents(snapshot, blockId);
   const allowedSources = snapshot.filter(
     (source) => !dependentIds.has(source.id),
   );
-  const { sourceIds, output } = await askForReactive(
+  const run = await askForReactive(
     block.prompt,
-    block.format,
     allowedSources,
+    onStep,
+    answers,
   );
+  if (run.kind === "asked") return run.question;
+  const { sourceIds, output, format } = run;
 
   const textById = new Map(
     allowedSources.map((source) => [source.id, source.text]),
@@ -109,7 +125,13 @@ export async function startReactive(api: EditorApi, blockId: string) {
     ];
   });
 
-  api.applyGeneration(blockId, { output, dependencies });
+  // The answers become part of the instruction, so every refresh follows them too.
+  const prompt =
+    answers.length > 0
+      ? `${block.prompt} (${answers.map(({ question, answer }) => `${question} ${answer}`).join("; ")})`
+      : undefined;
+  api.applyGeneration(blockId, { output, dependencies, format, prompt });
+  return null;
 }
 
 function findDependents(snapshot: Block[], blockId: string) {

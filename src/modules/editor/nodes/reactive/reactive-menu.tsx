@@ -24,6 +24,7 @@ export type SourceChip = {
 
 type ReactiveMenuProps = {
   busy: boolean;
+  busyLabel: string;
   prompt: string;
   sources: SourceChip[];
   live: string[];
@@ -37,6 +38,7 @@ type ReactiveMenuProps = {
 
 export function ReactiveMenu({
   busy,
+  busyLabel,
   prompt,
   sources,
   live,
@@ -47,7 +49,7 @@ export function ReactiveMenu({
   issue,
   isChart,
 }: ReactiveMenuProps) {
-  const tone = busy ? "text-primary" : issue ? "text-error" : "text-quiet";
+  const tone = !busy && issue ? "text-error" : "text-quiet";
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const afterClose = useRef<(() => void) | null>(null);
 
@@ -70,7 +72,16 @@ export function ReactiveMenu({
         <span
           className={cn("pointer-events-none flex items-center gap-1", tone)}
         >
-          {labelOf(busy, issue, sources.length)}
+          {busy ? (
+            <span
+              key={busyLabel}
+              className="shimmer font-medium shimmer-color-primary"
+            >
+              {busyLabel}…
+            </span>
+          ) : (
+            labelOf(issue, sources.length)
+          )}
           <ChevronDown />
         </span>
       </DropdownMenuTrigger>
@@ -140,8 +151,7 @@ function IssueNote({ issue }: { issue: Issue }) {
   );
 }
 
-function labelOf(busy: boolean, issue: Issue | null, count: number): string {
-  if (busy) return "Updating…";
+function labelOf(issue: Issue | null, count: number): string {
   if (issue?.kind === "lost")
     return issue.lost.length > 1 ? "Sources missing" : "Source missing";
   if (issue) return issue.hasOutput ? "Update failed" : "Not written";

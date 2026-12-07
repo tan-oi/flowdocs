@@ -21,6 +21,9 @@ export const ReactiveNode = Node.create({
       dependencies: {
         default: [],
       },
+      pending: {
+        default: null,
+      },
     };
   },
 

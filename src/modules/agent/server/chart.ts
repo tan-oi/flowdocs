@@ -12,15 +12,32 @@ export function toChartOutput(
     return emptyChart(
       withoutIds(missing ?? "") || "There are no numbers to chart.",
     );
-  if (chart.rows.some((row) => row.values.some((value) => value < 0)))
+  if (hasNegative(chart))
     return emptyChart("Charts can't show negative numbers yet.");
   const spec = toChartSpec(chart);
   if (!spec) throw new Error("The agent returned an invalid chart");
   return JSON.stringify(spec);
 }
 
-export function toChartSpec(chart: AgentChart): ChartSpec | null {
-  const spec = ChartSpecSchema.safeParse({
+export function hasNegative(chart: AgentChart): boolean {
+  return chart.rows.some((row) => row.values.some((value) => value < 0));
+}
+
+// For the agent's tools: the issues go back to the model so it can fix the chart.
+export function checkChart(
+  chart: AgentChart,
+): { spec: ChartSpec } | { error: string } {
+  const spec = parseChart(chart);
+  if (spec.success) return { spec: spec.data };
+  return {
+    error: spec.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; "),
+  };
+}
+
+function parseChart(chart: AgentChart) {
+  return ChartSpecSchema.safeParse({
     version: 1,
     type: chart.type,
     series: chart.series.map((series, i) => ({
@@ -33,6 +50,10 @@ export function toChartSpec(chart: AgentChart): ChartSpec | null {
       values: row.values,
     })),
   });
+}
+
+export function toChartSpec(chart: AgentChart): ChartSpec | null {
+  const spec = parseChart(chart);
   if (spec.success) return spec.data;
   // Only the shape: labels come from the visitor's document.
   console.error(

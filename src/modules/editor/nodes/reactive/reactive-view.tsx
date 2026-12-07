@@ -16,6 +16,7 @@ import type {
   ReactiveFormat,
 } from "@/src/modules/editor/api/types";
 import { startReactive } from "@/src/modules/agent/start";
+import type { Pending } from "@/src/modules/agent/server/types";
 import { useBlockStatus } from "@/src/modules/reactivity/block-status-context";
 import {
   ReactiveIssueBar,
@@ -25,12 +26,14 @@ import {
 } from "./reactive-issue";
 import { ReactiveMenu, type SourceChip } from "./reactive-menu";
 import { ReactiveOutput } from "./reactive-output";
+import { AgentQuestion } from "../shared/agent-question";
 import { BlockPrompt } from "../shared/block-prompt";
 import { moveCaret } from "../shared/move-caret";
 import { refreshBlock } from "./refresh-block";
 import { highlightSources } from "./source-highlight";
+import { useRotatingWord } from "./use-rotating-word";
 
-type State = "asking" | "waiting" | "done" | "failed" | "lost";
+type State = "asking" | "question" | "waiting" | "done" | "failed" | "lost";
 
 export function ReactiveView({
   node,
@@ -45,9 +48,14 @@ export function ReactiveView({
   const output: string = node.attrs.output;
   const format: ReactiveFormat = node.attrs.format;
   const dependencies: Dependency[] = node.attrs.dependencies;
+  // Kept on the block until the run finishes, so the question survives a reload.
+  const pending: Pending | null = node.attrs.pending;
 
   const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [step, setStep] = useState("");
+  // The question card opens by itself only when the question has just arrived.
+  const [justAsked, setJustAsked] = useState(false);
   const blockStatus = useBlockStatus();
   const readStatus = () => blockStatus.statusOf(id);
   const engineStatus = useSyncExternalStore(
@@ -56,25 +64,38 @@ export function ReactiveView({
     readStatus,
   );
   const busy = running || engineStatus === "in-flight";
+  const refreshWord = useRotatingWord(engineStatus === "in-flight");
+  const busyLabel = running ? step || "Starting" : refreshWord;
   const { sources, lost: lostSources } = useSources(editor, dependencies);
   const state = getState({
     prompt,
     output,
+    asked: pending !== null,
     running: busy,
     failed: failed || engineStatus === "failed",
     lost: lostSources.length > 0,
   });
 
-  const askAgent = async () => {
+  const askAgent = async (answer?: string) => {
     setRunning(true);
     setFailed(false);
+    setStep("");
     try {
-      await startReactive(api, id);
+      const answers =
+        pending && answer
+          ? [...pending.answers, { question: pending.question, answer }]
+          : [];
+      const question = await startReactive(api, id, setStep, answers);
+      if (question) {
+        api.setPending(id, { pending: { question, answers } });
+        setJustAsked(true);
+      }
     } catch (error) {
       setFailed(true);
       toast.error("Couldn't write this block", {
         detail: messageOf(error),
-        action: { label: "Retry", run: askAgent },
+        // After an answer, the question box stays open and is the way to retry.
+        action: answer ? undefined : { label: "Retry", run: () => askAgent() },
       });
     } finally {
       setRunning(false);
@@ -84,7 +105,7 @@ export function ReactiveView({
   const acceptInput = (text: string) => {
     const pos = getPos();
     if (typeof pos !== "number") return;
-    updateAttributes({ prompt: text });
+    updateAttributes({ prompt: text, pending: null });
     moveCaret(editor, pos + node.nodeSize);
     askAgent();
   };
@@ -105,7 +126,7 @@ export function ReactiveView({
           setFailed(false);
           void refreshBlock(blockStatus.refresh, id);
         }
-      : askAgent;
+      : () => void askAgent();
 
   const lighting = useRef(false);
   const highlight = (ids: string[]) => {
@@ -175,6 +196,8 @@ export function ReactiveView({
       );
     }
 
+    if (state === "question") return greyPrompt;
+
     if (state === "waiting") {
       return (
         <>
@@ -200,9 +223,19 @@ export function ReactiveView({
       className={cn("group relative", chartShown && "my-10")}
     >
       {draw()}
-      {state !== "asking" && (
+      {state === "question" && pending && (
+        <AgentQuestion
+          key={pending.question}
+          question={pending.question}
+          defaultOpen={justAsked}
+          isChart={chartShown}
+          onAnswer={(answer) => void askAgent(answer)}
+        />
+      )}
+      {state !== "asking" && state !== "question" && (
         <ReactiveMenu
           busy={busy}
+          busyLabel={busyLabel}
           issue={issue}
           isChart={chartShown}
           prompt={prompt}
@@ -222,17 +255,20 @@ export function ReactiveView({
 function getState({
   prompt,
   output,
+  asked,
   running,
   failed,
   lost,
 }: {
   prompt: string;
   output: string;
+  asked: boolean;
   running: boolean;
   failed: boolean;
   lost: boolean;
 }): State {
   if (!prompt) return "asking";
+  if (asked && !running) return "question";
   if (lost && !running) return "lost";
   if (failed && !running) return "failed";
   // No output and nothing running means the first run was cut short (a reload mid-generation).

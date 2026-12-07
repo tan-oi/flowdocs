@@ -1,52 +1,71 @@
 import type { ReactiveFormat } from "../../editor/api/types";
-import { ask } from "./agent";
+import { reactiveAgent, reactiveTools } from "./agents";
 import { aliasDoc, type DocBlock } from "./alias-doc";
 import { describePrevious, toChartOutput } from "./chart";
+import { AgentError } from "./errors";
+import { ask, logEmptyRun, runWithTools } from "./run";
+import { activeTools } from "./tools/ask-user";
 import { reactiveText } from "./utils";
 import {
+  answersSection,
   CHART_RULE,
   NEW_CHART_RULE,
+  REACTIVE_TOOLS_RULE,
   refreshReactiveMessage,
   SAME_CHART_RULE,
+  WRITE_CHART_RULE,
   writeReactiveMessage,
 } from "./prompts";
-import {
-  reactiveChartSchema,
-  reactiveTextSchema,
-  refreshChartSchema,
-  refreshTextSchema,
-  type AgentSources,
-} from "./schemas";
-import type { Access, ReactiveResult, RefreshResult } from "./types";
+import { refreshChartSchema, refreshTextSchema } from "./schemas";
+import type {
+  Access,
+  OnStep,
+  ReactiveRun,
+  RefreshResult,
+  Answer,
+  Written,
+} from "./types";
+
+const MAX_STEPS = 6;
 
 export async function writeReactive(
   access: Access,
   prompt: string,
-  format: ReactiveFormat,
   snapshot: DocBlock[],
-): Promise<ReactiveResult> {
+  onStep: OnStep,
+  answers: Answer[] = [],
+): Promise<ReactiveRun> {
   const { doc, toId } = aliasDoc(snapshot);
-  const message = writeReactiveMessage(prompt, doc);
-  const toIds = ({ blockIds, reactiveId }: AgentSources) => {
-    const aliases = reactiveId ? [...blockIds, reactiveId] : blockIds;
-    return [...new Set(aliases.flatMap((alias) => toId(alias) ?? []))];
-  };
+  let result: Written | null = null;
+  let question: string | null = null;
 
-  if (format === "text") {
-    const { output, sources } = await ask(access, message, reactiveTextSchema);
-    return { output: reactiveText(output), sourceIds: toIds(sources) };
-  }
-
-  const { chart, missing, sources } = await ask(
+  onStep(answers.length > 0 ? "Reading your answer" : "Reading the document");
+  const run = await runWithTools(
+    reactiveAgent,
     access,
-    `${message}\n${CHART_RULE}\n${NEW_CHART_RULE}`,
-    reactiveChartSchema,
-    "medium",
+    `${writeReactiveMessage(prompt, doc)}\n${WRITE_CHART_RULE}\n${NEW_CHART_RULE}\n${REACTIVE_TOOLS_RULE}` +
+      answersSection(answers),
+    {
+      onAsk: (asked) => (question = asked),
+      toId,
+      onSubmit: (written) => (result = written),
+    },
+    {
+      onStep,
+      maxSteps: MAX_STEPS,
+      activeTools: activeTools(reactiveTools, answers),
+      effort: "medium",
+      isDone: () => result !== null || question !== null,
+    },
   );
-  return {
-    output: toChartOutput(chart, missing),
-    sourceIds: toIds(sources),
-  };
+  if (result) return result;
+  if (question !== null) return { kind: "asked", question };
+  logEmptyRun("reactive", run);
+  throw new AgentError(
+    run.cutOff
+      ? "The agent ran out of steps before it finished. Try again."
+      : "The agent did not finish this block. Try again.",
+  );
 }
 
 export async function refreshReactive(
@@ -65,7 +84,9 @@ export async function refreshReactive(
 
   if (format === "text") {
     const { output } = await ask(access, message, refreshTextSchema);
-    return { output: reactiveText(output) };
+    const text = reactiveText(output);
+    if (!text) throw new Error("The agent returned no text");
+    return { output: text };
   }
 
   const { chart, missing } = await ask(
