@@ -1,6 +1,6 @@
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { cn } from "@/lib/utils";
-import { FlowDoxChart, type ChartSpec } from "@/src/modules/charts";
+import { FlowdocsChart, type ChartSpec } from "@/src/modules/charts";
 
 const SUGGESTED_LABEL: Record<string, string> = {
   insert: "New chart",
@@ -28,7 +28,7 @@ export function ChartView({ node, updateAttributes }: ReactNodeViewProps) {
         </span>
       )}
       <div className={cn(suggested === "delete" && "opacity-40 grayscale")}>
-        <FlowDoxChart
+        <FlowdocsChart
           spec={node.attrs.spec}
           onSpecChange={(spec: ChartSpec) => updateAttributes({ spec })}
         />

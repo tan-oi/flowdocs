@@ -1,4 +1,4 @@
-import { FlowDoxChart } from "@/src/modules/charts";
+import { FlowdocsChart } from "@/src/modules/charts";
 import {
   readEmptyChart,
   sampleChartSpec,
@@ -43,19 +43,19 @@ function ChartOutput({
   output: string;
   loading: boolean;
 }) {
-  if (loading) return <FlowDoxChart spec={SAMPLE_SPEC} status="loading" />;
+  if (loading) return <FlowdocsChart spec={SAMPLE_SPEC} status="loading" />;
 
   const note = readEmptyChart(output);
   if (note) return <EmptyChart note={note} />;
 
-  return <FlowDoxChart spec={output} status="ready" />;
+  return <FlowdocsChart spec={output} status="ready" />;
 }
 
 function EmptyChart({ note }: { note: string }) {
   return (
     <div className="relative">
       <div inert aria-hidden="true" className="opacity-15">
-        <FlowDoxChart spec={SAMPLE_SPEC} status="ready" />
+        <FlowdocsChart spec={SAMPLE_SPEC} status="ready" />
       </div>
       <p className="absolute inset-0 m-0! flex items-center justify-center px-6 text-center text-foreground">
         {note}

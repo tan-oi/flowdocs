@@ -13,7 +13,7 @@ import {
 import { chartRenderers } from './registry';
 import { chartMotion } from './layout';
 
-export interface FlowDoxChartProps {
+export interface FlowdocsChartProps {
   /** Validated here; accepts a spec object or a complete JSON string. */
   spec: unknown;
   status?: 'ready' | 'loading' | 'error';
@@ -25,7 +25,7 @@ export interface FlowDoxChartProps {
   renderTooltip?: TooltipRenderer;
 }
 
-export function FlowDoxChart({ spec: input, className = '', ...props }: FlowDoxChartProps) {
+export function FlowdocsChart({ spec: input, className = '', ...props }: FlowdocsChartProps) {
   const parsed = useMemo(() => safeParseChartSpec(input), [input]);
   if (!parsed.success) {
     return (
@@ -50,7 +50,7 @@ function ChartShell({
   className,
   onSpecChange,
   renderTooltip,
-}: Omit<FlowDoxChartProps, 'spec'> & { spec: ChartSpec }) {
+}: Omit<FlowdocsChartProps, 'spec'> & { spec: ChartSpec }) {
   const reducedMotion = useReducedMotion();
   const visibilitySignature = spec.series
     .map((series) => `${series.id}:${series.visible}`)
@@ -147,7 +147,7 @@ function ChartBody({
   onRetry,
   renderTooltip,
 }: Omit<ChartRendererProps, 'status'> &
-  Pick<FlowDoxChartProps, 'status' | 'errorMessage' | 'onRetry'>) {
+  Pick<FlowdocsChartProps, 'status' | 'errorMessage' | 'onRetry'>) {
   if (status === 'error') {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground" role="alert">

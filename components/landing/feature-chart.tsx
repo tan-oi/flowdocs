@@ -1,6 +1,6 @@
 "use client";
 
-import { FlowDoxChart, type ChartSpecInput } from "@/src/modules/charts";
+import { FlowdocsChart, type ChartSpecInput } from "@/src/modules/charts";
 import { useHydrated } from "./use-demo";
 
 const SIGNUPS_SPEC: ChartSpecInput = {
@@ -23,7 +23,7 @@ export function FeatureChart() {
   if (!hydrated) return <div className="h-55" />;
   return (
     <div inert>
-      <FlowDoxChart spec={SIGNUPS_SPEC} />
+      <FlowdocsChart spec={SIGNUPS_SPEC} />
     </div>
   );
 }

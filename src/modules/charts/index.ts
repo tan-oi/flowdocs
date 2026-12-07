@@ -1,4 +1,4 @@
-export { FlowDoxChart, type FlowDoxChartProps } from './FlowDoxChart';
+export { FlowdocsChart, type FlowdocsChartProps } from './FlowdocsChart';
 export { chartRenderers } from './registry';
 export {
   ChartSpecSchema,

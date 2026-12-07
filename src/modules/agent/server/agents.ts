@@ -39,7 +39,7 @@ function userModel({
 
 export const generateAgent = new Agent({
   id: "flowdocs-generate",
-  name: "FlowDocs generate",
+  name: "Flowdocs generate",
   instructions: INSTRUCTIONS,
   requestContextSchema: modelContext,
   model: userModel,
@@ -48,7 +48,7 @@ export const generateAgent = new Agent({
 
 export const reactiveAgent = new Agent({
   id: "flowdocs-reactive",
-  name: "FlowDocs reactive",
+  name: "Flowdocs reactive",
   instructions: INSTRUCTIONS,
   requestContextSchema: modelContext,
   model: userModel,
@@ -58,7 +58,7 @@ export const reactiveAgent = new Agent({
 // Refresh has no tools: it fills a schema in one call.
 export const refreshAgent = new Agent({
   id: "flowdocs-refresh",
-  name: "FlowDocs refresh",
+  name: "Flowdocs refresh",
   instructions: INSTRUCTIONS,
   requestContextSchema: modelContext,
   model: userModel,

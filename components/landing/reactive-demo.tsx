@@ -4,16 +4,11 @@ import { useMemo, useRef, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
 import NumberFlow from "@number-flow/react";
 import { cn } from "@/lib/utils";
-import { FlowDoxChart, type ChartSpecInput } from "@/src/modules/charts";
+import { FlowdocsChart, type ChartSpecInput } from "@/src/modules/charts";
 import { ReactivePebble } from "@/src/modules/editor/nodes/reactive/reactive-pebble";
 import { DemoCursor, type CursorKind } from "./demo-cursor";
 import { DemoStage } from "./demo-stage";
-import {
-  useCursorTargets,
-  useDemo,
-  useHydrated,
-  type Frame,
-} from "./use-demo";
+import { useCursorTargets, useDemo, useHydrated, type Frame } from "./use-demo";
 
 const SOUTH = 80;
 const WEST = 45;
@@ -83,7 +78,12 @@ function editFrames(from: number, to: number, pauseMs: number): Frame<Scene>[] {
       ms: 130,
     })),
     {
-      scene: { ...atNorth, cursorAt: "aside", northText: typed, showCaret: true },
+      scene: {
+        ...atNorth,
+        cursorAt: "aside",
+        northText: typed,
+        showCaret: true,
+      },
       ms: 420,
     },
     { scene: { ...afterTyping, saving: true, cursorAt: "rest" }, ms: 520 },
@@ -352,7 +352,7 @@ export function ReactiveDemo() {
               className="mt-8"
             >
               {hydrated ? (
-                <FlowDoxChart spec={spec} />
+                <FlowdocsChart spec={spec} />
               ) : (
                 <ChartPlaceholder north={scene.chartNorth} />
               )}
