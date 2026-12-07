@@ -83,7 +83,7 @@ export function writeReactiveMessage(prompt: string, doc: string): string {
     `and set reactiveId to the one reactive block you used (an r id, like r1), or null. Use at most one reactive block.\n` +
     `Use normal blocks by default. Use a reactive block only when the instruction refers to it, or needs a result that only it states, such as a total it calculated. ` +
     `If the normal blocks it was written from are enough, use those instead. Never list a reactive block and the blocks it was written from for the same fact.\n` +
-    `Take each fact from the block that states it directly. Use a summary or a chart only when no other block states that fact.\n` +
+    `When several blocks state the same fact, use the first block in the document that states it.\n` +
     REACTIVE_RULE
   );
 }

@@ -9,7 +9,11 @@ export const chartSchema = z.object({
   series: z
     .array(
       z.object({
-        label: z.string().describe("1 to 80 characters, never empty."),
+        label: z
+          .string()
+          .describe(
+            "What the numbers measure, for example Tickets or Revenue. Never one of the row labels.",
+          ),
       }),
     )
     .min(1)
